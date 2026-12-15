@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/* Direção visual "Aurora Calma". */
+@theme {
+  --color-bg: #f7f4ef;
+  --color-surface: #ffffff;
+  --color-ink: #1c1917;
+  --color-muted: #6b635b;
+  --color-line: #e7e1d8;
+  --color-primary: #1f5e56;
+  --color-primary-soft: #e3eeeb;
+  --color-accent: #c8a97e;
+  --color-success: #2a7046;
+  --color-warning: #a15c00;
+  --color-danger: #b4321f;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-heading: var(--font-jakarta), var(--font-inter), sans-serif;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
