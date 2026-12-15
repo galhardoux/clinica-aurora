@@ -62,12 +62,25 @@ export function nomeDoMes(data: string): string {
 export const maiuscula = (texto: string) =>
   texto.charAt(0).toUpperCase() + texto.slice(1);
 
+/** 2026-12-11 → sexta */
+export function diaDaSemana(data: string): string {
+  return new Date(`${data}T00:00:00Z`)
+    .toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" })
+    .replace("-feira", "");
+}
+
 /** 2026-12-11 → Sexta, 11 de dezembro */
 export function dataPorExtenso(data: string): string {
-  const dia = new Date(`${data}T00:00:00Z`).toLocaleDateString("pt-BR", {
-    weekday: "long",
-    timeZone: "UTC",
-  });
-  const semana = maiuscula(dia.replace("-feira", ""));
-  return `${semana}, ${Number(data.slice(8, 10))} de ${nomeDoMes(data)}`;
+  const dia = Number(data.slice(8, 10));
+  return `${maiuscula(diaDaSemana(data))}, ${dia} de ${nomeDoMes(data)}`;
 }
+
+/** 1 atendimento · 2 atendimentos */
+export const plural = (n: number, um: string, varios: string) =>
+  `${n} ${n === 1 ? um : varios}`;
+
+/** a, b e c */
+export const listar = (itens: string[]) =>
+  itens.length < 2
+    ? itens.join("")
+    : `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)}`;

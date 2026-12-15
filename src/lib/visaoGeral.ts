@@ -3,8 +3,10 @@ import {
   diaMes,
   dinheiro,
   dinheiroCurto,
+  listar,
   maiuscula,
   nomeDoMes,
+  plural,
   porcentagem,
 } from "./formato.ts";
 import {
@@ -40,6 +42,8 @@ export type Kpi = {
   detalhe?: string;
   apoio: string;
   destaque?: boolean;
+  /** Dinheiro que entrou: aparece em verde. */
+  positivo?: boolean;
 };
 
 export type VisaoGeral = {
@@ -62,9 +66,6 @@ export type VisaoGeral = {
   cobranca: string;
   avaliacoes: string | null;
 };
-
-const plural = (n: number, um: string, varios: string) =>
-  `${n} ${n === 1 ? um : varios}`;
 
 /** Meses com dados, do corrente para o mais antigo. */
 export function mesesDisponiveis(consultas: Consulta[], hoje: string) {
@@ -109,6 +110,8 @@ export function montarVisaoGeral(
   consultas: Consulta[],
   hoje: string,
   mes: string,
+  /** Pacientes que a Helena já deixou para a recepção cobrar. */
+  paraSegunda = 0,
 ): VisaoGeral {
   const resumo = resumirMes(consultas, mes, hoje);
   const { atual, comparacao, canais, intervalo } = resumo;
@@ -342,15 +345,20 @@ export function montarVisaoGeral(
 
   function cobranca(): string {
     const fila = comConsultaMarcada(pacientes);
+    const lembrete = paraSegunda
+      ? ` ${paraSegunda} já ${
+          paraSegunda === 1 ? "ficou" : "ficaram"
+        } para a recepção na segunda.`
+      : "";
     if (!fila.length) {
       return abertos.length
-        ? "Ninguém com consulta marcada tem pagamento em aberto."
+        ? `Ninguém com consulta marcada tem pagamento em aberto.${lembrete}`
         : "Tudo o que foi atendido já entrou no caixa.";
     }
     const total = dinheiroCurto(fila.reduce((t, p) => t + p.total, 0));
     return `${plural(fila.length, "paciente", "pacientes")} com consulta marcada ${
       fila.length === 1 ? "deve" : "devem"
-    } ${total}. Dá para cobrar na recepção.`;
+    } ${total}. Dá para cobrar na recepção.${lembrete}`;
   }
 
   function avaliacoes(): string | null {
@@ -375,10 +383,6 @@ function outrosCanais(
   );
   if (!contra.length) return "";
   const nomes = contra.map((c) => c.canal);
-  const lista =
-    nomes.length === 1
-      ? nomes[0]
-      : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
   const verbo =
     direcao === "queda"
       ? nomes.length === 1
@@ -387,5 +391,5 @@ function outrosCanais(
       : nomes.length === 1
         ? "caiu e segurou"
         : "caíram e seguraram";
-  return ` ${lista} ${verbo} uma parte.`;
+  return ` ${listar(nomes)} ${verbo} uma parte.`;
 }

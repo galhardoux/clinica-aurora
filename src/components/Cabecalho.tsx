@@ -6,10 +6,12 @@ import { base } from "@/lib/dados";
 import { dataPorExtenso, dinheiroCurto } from "@/lib/formato";
 import { somar } from "@/lib/metricas";
 import { estaEmAberto } from "@/lib/receber";
+import { useRegistros } from "./useRegistros";
 
 export function Cabecalho() {
   const rota = usePathname();
-  const emAberto = somar(base.consultas.filter(estaEmAberto));
+  const { consultas } = useRegistros();
+  const emAberto = somar(consultas.filter(estaEmAberto));
 
   const aba = (href: string) => ({
     href,

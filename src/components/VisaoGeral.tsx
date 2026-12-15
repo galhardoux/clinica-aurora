@@ -4,17 +4,23 @@ import Link from "next/link";
 import { useState } from "react";
 import { base } from "@/lib/dados";
 import { mesDe } from "@/lib/periodos";
+import { pacientesEmAberto } from "@/lib/receber";
 import { mesesDisponiveis, montarVisaoGeral } from "@/lib/visaoGeral";
 import { Canais } from "./Canais";
 import { FaturamentoPorMes } from "./FaturamentoPorMes";
 import { Kpis } from "./Kpis";
+import { useRegistros } from "./useRegistros";
 
-const { consultas, hoje } = base;
-const periodos = mesesDisponiveis(consultas, hoje);
+const { hoje } = base;
+const periodos = mesesDisponiveis(base.consultas, hoje);
 
 export function VisaoGeral() {
   const [mes, setMes] = useState(mesDe(hoje));
-  const visao = montarVisaoGeral(consultas, hoje, mes);
+  const { consultas, registros } = useRegistros();
+  const paraSegunda = pacientesEmAberto(consultas, hoje).filter(
+    (p) => registros.situacoes[p.paciente] === "segunda",
+  ).length;
+  const visao = montarVisaoGeral(consultas, hoje, mes, paraSegunda);
 
   return (
     <main className="mx-auto max-w-[1440px] px-5 pt-8 pb-20 md:px-20">
