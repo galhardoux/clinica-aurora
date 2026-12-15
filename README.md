@@ -1,19 +1,37 @@
 # Clínica Aurora
 
-Painel para a dona de uma clínica de estética fictícia: como está o mês e o que fazer a respeito. Em construção.
+Duas telas para a Dra. Helena, dona de uma clínica de estética fictícia:
 
-Feito com Next.js e Tailwind CSS, publicado na Vercel. Os dados são fictícios e ficam em `src/data/dados.json`.
+- [Visão geral](https://clinica-aurora-ashy.vercel.app): como está o mês, em 1 minuto.
+- [A receber](https://clinica-aurora-ashy.vercel.app/a-receber): quem cobrar e por onde começar.
+
+## Por que esse problema
+
+A clínica tem R$ 64,1 mil em 42 atendimentos já realizados e não pagos. É mais de seis vezes a queda de faturamento de outubro para novembro.
+
+Comparei cinco problemas por impacto, confiança e facilidade de resolver. A queda do canal Indicação chamava mais atenção, mas ele já se recuperou em dezembro. O dinheiro em aberto continua lá, e a Helena pode agir hoje: 19 das 34 pacientes que devem têm consulta marcada e somam R$ 36,7 mil. Dá para resolver na recepção, sem ligação de cobrança.
+
+## Como usei a IA
+
+Usei o Claude na análise dos dados, nas opções de tela, no código e nos testes. As escolhas foram minhas:
+
+- A IA recomendou A receber logo na primeira análise. Só aceitei depois de comparar com os outros quatro problemas.
+- Pedi para avaliar as telas pelo momento da Helena, sexta à noite e cansada. Daí veio a opção de deixar a cobrança para a recepção na segunda.
+- O pagamento é por atendimento, mas a conversa é com a paciente. Por isso a lista mostra uma linha e uma mensagem por pessoa.
+
+A IA também errou. Contou 23 pessoas onde eram 21, e o painel trocava de paciente sozinho depois de algumas ações. Por isso os cálculos têm testes, e outro agente, que não participou da construção, revisou o código.
+
+## Limites
+
+Não há servidor: o que a Helena registra fica só no navegador dela. Os dados não têm telefone, então o contato é escolhido no WhatsApp. O próximo passo seria cuidar das 21 pessoas que fizeram avaliação e ainda não têm procedimento marcado.
 
 ## Rodar localmente
+
+Precisa do Node 22.18 ou mais novo.
 
 ```bash
 npm install
 npm run dev
-```
-
-## Testes
-
-```bash
 npm test
 ```
 
