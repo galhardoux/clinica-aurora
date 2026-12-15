@@ -24,3 +24,8 @@ export function consulta(mudancas: Partial<Consulta> = {}): Consulta {
     ...mudancas,
   };
 }
+
+/** Troca o espaço que não quebra linha por um comum, para comparar textos. */
+export function semNbsp<T>(valor: T): T {
+  return JSON.parse(JSON.stringify(valor).replaceAll(" ", " "));
+}
