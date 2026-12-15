@@ -48,7 +48,25 @@ test("AC-14: uma mensagem por paciente, com todos os atendimentos", () => {
   }
   assert.match(p.mensagem, /total de R\$ 4\.010/);
   assert.match(p.mensagem, /por Pix ou na sua próxima visita, dia 15\/12\?/);
-  assert.ok(!p.mensagem.includes(" "));
+});
+
+test("a mensagem vai para o WhatsApp sem espaços especiais", () => {
+  const { filas } = montarAReceber(consultas, hoje, SEM_REGISTROS);
+  assert.ok(filas.todos.every((p) => !p.mensagem.includes("\u00a0")));
+});
+
+test("Todos começa por quem deve mais", () => {
+  const totais = inicio.filas.todos.map((p) => p.total);
+  assert.deepEqual(totais, [...totais].sort((a, b) => b - a));
+});
+
+test("30 dias exatos ainda não contam como mais de 30", () => {
+  const v = ver(SEM_REGISTROS, [
+    consulta({ data: "2026-11-11", pago: false, paciente: "A" }),
+    consulta({ data: "2026-11-10", pago: false, paciente: "B" }),
+  ]);
+  assert.deepEqual(v.filas.mais30.map((p) => p.paciente), ["B"]);
+  assert.equal(v.numeros[1].detalhe, "1 atendimento");
 });
 
 test("AC-21: sem consulta marcada, a pergunta muda", () => {
@@ -60,8 +78,8 @@ test("AC-21: sem consulta marcada, a pergunta muda", () => {
 
 test("a dica não promete cobrança na segunda para quem vem no sábado", () => {
   const [sabado, segunda] = inicio.filas.consulta;
-  assert.match(sabado.dica, /sábado, 12\/12, antes de a recepção/);
-  assert.match(segunda.dica, /pode cobrar na consulta de 14\/12/);
+  assert.match(sabado.dica, /sábado, 12\/12, antes de segunda/);
+  assert.match(segunda.dica, /Dá para cobrar na consulta de 14\/12\.$/);
 });
 
 test("AC-15 e AC-16: contatado e para segunda, com histórico", () => {
@@ -76,6 +94,28 @@ test("AC-15 e AC-16: contatado e para segunda, com histórico", () => {
   assert.deepEqual(quantidades(v), [19, 26, 1, 34]);
   assert.equal(v.filas.segunda[0].status, "Para segunda");
   assert.equal(dois.registros.historico["Paciente 138"].length, 2);
+
+  const tres = mudarSituacao(dois.registros, "Paciente 040", "segunda", "21h42");
+  assert.equal(quantidades(ver(tres.registros))[2], 2);
+});
+
+test("quem paga pelo filtro Para segunda vai para o fim da fila, não some", () => {
+  const marcadas = ["Paciente 138", "Paciente 040"].reduce(
+    (r, p) => mudarSituacao(r, p, "segunda", "8h00").registros,
+    SEM_REGISTROS,
+  );
+  const p = inicio.filas.consulta.find((x) => x.paciente === "Paciente 138")!;
+  const v = ver(
+    registrarPagamento(marcadas, p.abertos, "Pix", "8h01").registros,
+  );
+  assert.deepEqual(
+    v.filas.segunda.map((x) => [x.paciente, x.status]),
+    [
+      ["Paciente 040", "Para segunda"],
+      ["Paciente 138", "Recebido"],
+    ],
+  );
+  assert.equal(quantidades(v)[2], 1);
 });
 
 test("AC-07: a Visão geral cita quem ficou para segunda", () => {

@@ -199,9 +199,9 @@ export function montarVisaoGeral(
       projecao !== null &&
       meses.every((m) => m.mes === mes || m.realizado < projecao.total);
     const previsao = projecao
-      ? `A agenda até o fim do mês indica aproximadamente ${dinheiroCurto(
+      ? `Pela agenda, ${nome} deve faturar aproximadamente ${dinheiroCurto(
           Math.round(projecao.total / 1000) * 1000,
-        )}${seriaOMelhor ? ", o que pode ser o melhor mês do trimestre" : ""}. `
+        )}${seriaOMelhor ? " e pode ser o melhor mês do trimestre" : ""}. `
       : "";
     return {
       titulo: `${maiuscula(nome)} está ${porcentagem(v)} ${posicao} de ${anterior} até aqui.`,
@@ -269,7 +269,7 @@ export function montarVisaoGeral(
       },
       emAndamento
         ? {
-            rotulo: "A receber hoje",
+            rotulo: "A receber, de todos os meses",
             valor: dinheiroCurto(somar(abertos)),
             tendencia: null,
             detalhe: `${plural(abertos.length, "atendimento", "atendimentos")} de ${plural(
@@ -277,7 +277,7 @@ export function montarVisaoGeral(
               "paciente",
               "pacientes",
             )}`,
-            apoio: `${antigos} com mais de 30 dias`,
+            apoio: `${plural(antigos, "atendimento", "atendimentos")} há mais de 30 dias`,
             destaque: abertos.length > 0,
           }
         : {
@@ -364,9 +364,11 @@ export function montarVisaoGeral(
   function avaliacoes(): string | null {
     const { pacientes: n } = avaliacoesSemProximoPasso(consultas);
     if (!n) return null;
-    return n === 1
-      ? "1 pessoa fez avaliação e não marcou procedimento."
-      : `${n} pessoas fizeram avaliação e não marcaram procedimento.`;
+    const quem =
+      n === 1
+        ? "1 pessoa fez avaliação e ainda não tem"
+        : `${n} pessoas fizeram avaliação e ainda não têm`;
+    return `Desde ${nomeDoMes(disponiveis[0].mes)}, ${quem} procedimento marcado nem realizado.`;
   }
 }
 

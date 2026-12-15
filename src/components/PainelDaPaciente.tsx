@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { PacienteNaFila } from "@/lib/aReceber";
 import { diaMes, dinheiro, plural } from "@/lib/formato";
 import { somar } from "@/lib/metricas";
@@ -11,12 +12,15 @@ const BOTAO =
 const CONTORNO = `${BOTAO} border border-line-strong hover:border-primary hover:text-primary`;
 const CHEIO = `${BOTAO} bg-primary text-white hover:bg-primary-hover`;
 
+/** Cancelar devolve o foco ao botão que abriu a forma de pagamento. */
+const idDoBotao = (itens: Consulta[]) =>
+  itens.length > 1 ? "receber-tudo" : `receber-${itens[0].id}`;
+
 type Props = {
   paciente: PacienteNaFila;
   historico: Evento[];
   aoReceber: (itens: Consulta[], forma: FormaPagamento) => void;
   aoMudarSituacao: (situacao: Situacao) => void;
-  aoCopiar: (texto: string) => void;
 };
 
 export function PainelDaPaciente({
@@ -24,15 +28,28 @@ export function PainelDaPaciente({
   historico,
   aoReceber,
   aoMudarSituacao,
-  aoCopiar,
 }: Props) {
   const [recebendo, setRecebendo] = useState<Consulta[] | null>(null);
+  // Um pagamento parcial muda a mensagem: o aviso só vale para a que foi copiada.
+  const [copia, setCopia] = useState({ mensagem: "", aviso: "" });
   const nome = useRef<HTMLHeadingElement>(null);
+  const focarNome = () => nome.current?.focus({ preventScroll: true });
 
-  const fechar = () => {
-    setRecebendo(null);
-    nome.current?.focus({ preventScroll: true });
-  };
+  function cancelar(itens: Consulta[]) {
+    flushSync(() => setRecebendo(null));
+    document.getElementById(idDoBotao(itens))?.focus();
+  }
+
+  async function copiar() {
+    const { mensagem } = p;
+    let aviso = "Mensagem copiada.";
+    try {
+      await navigator.clipboard.writeText(mensagem);
+    } catch {
+      aviso = "Não deu para copiar. Selecione o texto da mensagem.";
+    }
+    setCopia({ mensagem, aviso });
+  }
 
   return (
     <section
@@ -45,7 +62,7 @@ export function PainelDaPaciente({
             id="paciente"
             ref={nome}
             tabIndex={-1}
-            className="font-heading text-2xl font-bold tracking-tight outline-none"
+            className="font-heading text-2xl font-bold tracking-tight"
           >
             {p.paciente}
           </h2>
@@ -85,6 +102,7 @@ export function PainelDaPaciente({
               </span>
             ) : (
               <button
+                id={idDoBotao([c])}
                 type="button"
                 onClick={() => setRecebendo([c])}
                 aria-label={`Marcar como recebido: ${c.procedimento} de ${diaMes(c.data)}`}
@@ -98,6 +116,7 @@ export function PainelDaPaciente({
       </ul>
       {p.abertos.length > 1 && !recebendo && (
         <button
+          id={idDoBotao(p.abertos)}
           type="button"
           onClick={() => setRecebendo(p.abertos)}
           className={`mt-3 ${CONTORNO}`}
@@ -110,10 +129,11 @@ export function PainelDaPaciente({
         <FormaDePagamento
           key={recebendo.map((i) => i.id).join()}
           itens={recebendo}
-          aoCancelar={fechar}
+          aoCancelar={() => cancelar(recebendo)}
           aoRegistrar={(forma) => {
             aoReceber(recebendo, forma);
-            fechar();
+            setRecebendo(null);
+            focarNome();
           }}
         />
       )}
@@ -145,7 +165,7 @@ export function PainelDaPaciente({
                 type="button"
                 onClick={() => {
                   aoMudarSituacao("segunda");
-                  nome.current?.focus({ preventScroll: true });
+                  focarNome();
                 }}
                 className={CONTORNO}
               >
@@ -154,12 +174,15 @@ export function PainelDaPaciente({
             )}
             <button
               type="button"
-              onClick={() => aoCopiar(p.mensagem)}
+              onClick={copiar}
               className={`${BOTAO} text-primary hover:bg-primary-soft`}
             >
               Copiar mensagem
             </button>
           </div>
+          <p role="status" className="mt-2 text-sm font-medium empty:mt-0">
+            {copia.mensagem === p.mensagem && copia.aviso}
+          </p>
           <p className="mt-3 max-w-[68ch] text-sm leading-relaxed text-muted">
             {p.dica} No WhatsApp, você escolhe o contato antes de enviar.
           </p>
@@ -212,7 +235,7 @@ function FormaDePagamento({
         id="forma"
         ref={titulo}
         tabIndex={-1}
-        className="font-semibold outline-none"
+        className="font-semibold"
       >
         Como foi pago?{" "}
         <span className="font-normal text-muted">

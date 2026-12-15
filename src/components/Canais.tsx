@@ -17,7 +17,7 @@ export function Canais({ canais, canalEmDestaque, colunas }: Props) {
           <th scope="col" className="pb-2 text-left font-medium">
             Canal
           </th>
-          <td className="hidden w-[30%] sm:table-cell" />
+          <td className="hidden w-[30%] sm:table-cell" aria-hidden="true" />
           <th scope="col" className="pb-2 pl-3 text-right font-medium">
             {colunas.valor}
           </th>

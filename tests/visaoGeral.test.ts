@@ -38,6 +38,23 @@ test("AC-02: KPIs com a base de comparação escrita", () => {
   assert.equal(medio.valor, "R$ 1.484");
   assert.equal(receber.valor, "R$ 64,1 mil");
   assert.equal(receber.detalhe, "42 atendimentos de 34 pacientes");
+  assert.equal(receber.apoio, "29 atendimentos há mais de 30 dias");
+});
+
+test("mês fechado mostra só o que ficou em aberto daquele mês", () => {
+  const doMes = consultas.filter(
+    (c) => estaEmAberto(c) && c.data.startsWith("2026-11"),
+  );
+  const kpi = visao("2026-11").kpis[3];
+  assert.equal(kpi.rotulo, "Ficou em aberto de novembro");
+  assert.equal(kpi.detalhe, `${doMes.length} atendimentos`);
+});
+
+test("avaliações: diz desde quando e não afirma que ninguém marcou", () => {
+  assert.equal(
+    visao("2026-12").avaliacoes,
+    "Desde outubro, 21 pessoas fizeram avaliação e ainda não têm procedimento marcado nem realizado.",
+  );
 });
 
 test("AC-03: o porquê de dezembro cita Indicação com os dois valores", () => {

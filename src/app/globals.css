@@ -11,10 +11,10 @@
   --color-primary: #1f5e56;
   --color-primary-hover: #184c46;
   --color-primary-soft: #e3eeeb;
-  --color-bar: #6f9790;
+  --color-bar: #6d948d;
   --color-accent: #c8a97e;
   --color-success: #2a7046;
-  --color-warning: #a15c00;
+  --color-warning: #985600;
   --color-warning-soft: #fbf0dc;
   --color-danger: #b4321f;
 }
@@ -24,12 +24,19 @@
   --font-heading: var(--font-jakarta), var(--font-inter), sans-serif;
 }
 
-body {
-  background: var(--color-bg);
-  color: var(--color-ink);
-}
+@layer base {
+  html {
+    /* O aviso fixo no rodapé não cobre o controle que recebe o foco. */
+    scroll-padding-bottom: 6rem;
+  }
 
-:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  body {
+    background: var(--color-bg);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 }

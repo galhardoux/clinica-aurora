@@ -55,7 +55,8 @@ export function FaturamentoPorMes({ meses }: Pick<VisaoGeral, "meses">) {
       {corrente && (
         <p className="mt-3 text-xs text-muted">
           {corrente.nome}: {emMil(corrente.realizado)} já entraram. O tracejado é
-          a projeção da agenda.
+          a projeção da agenda, já descontando faltas, cancelamentos e
+          atendimentos não pagos.
         </p>
       )}
     </figure>

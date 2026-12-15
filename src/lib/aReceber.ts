@@ -74,15 +74,15 @@ export function mensagemDeCobranca({
 }
 
 function dicaDeHorario(proxima: Consulta | null, hoje: string): string {
-  // A recepção só vê a lista na segunda: antes disso, a visita já passou.
+  // A recepção só cobra na segunda: antes disso, a visita já passou.
   const diasAteSegunda = (8 - new Date(`${hoje}T00:00:00Z`).getUTCDay()) % 7 || 7;
   if (proxima && diasEntre(hoje, proxima.data) < diasAteSegunda) {
-    return `A consulta é ${diaDaSemana(proxima.data)}, ${diaMes(proxima.data)}, antes de a recepção ver a lista na segunda. Se preferir não escrever agora, avise a recepção para cobrar na visita.`;
+    return `A consulta é ${diaDaSemana(proxima.data)}, ${diaMes(proxima.data)}, antes de segunda. Se preferir não escrever agora, avise a recepção para cobrar na visita.`;
   }
   const naConsulta = proxima
-    ? ` e pode cobrar na consulta de ${diaMes(proxima.data)}`
+    ? ` Dá para cobrar na consulta de ${diaMes(proxima.data)}.`
     : "";
-  return `Fora do horário comercial, uma cobrança pode incomodar. Se preferir, deixe para a recepção: ela vê a lista na segunda${naConsulta}.`;
+  return `Fora do horário comercial, uma cobrança pode incomodar. Se preferir, deixe para a recepção: na segunda, a lista estará neste computador, em “Para segunda”.${naConsulta}`;
 }
 
 export function montarAReceber(
@@ -114,7 +114,7 @@ export function montarAReceber(
   const jaPagaram: Record<Filtro, PacienteEmAberto[]> = {
     consulta: comConsultaMarcada(pagos),
     mais30: comMaisDe30Dias(pagos),
-    segunda: [],
+    segunda: pagos.filter((p) => situacoes[p.paciente] === "segunda"),
     todos: pagos,
   };
   const fila = (f: Filtro) => [...devem[f], ...jaPagaram[f]].map(linha);
@@ -213,7 +213,7 @@ export function montarAReceber(
         ? `${deve.itens.length}${parcial} em aberto há ${deve.itens.length > 1 ? "até " : ""}${plural(deve.maiorAtraso, "dia", "dias")}. ${
             proxima ? `Consulta ${quando}` : "Sem consulta marcada"
           }`
-        : `${plural(quantos, "atendimento pago", "atendimentos pagos")} hoje`,
+        : `${plural(quantos, "atendimento recebido", "atendimentos recebidos")} hoje`,
       proximaConsulta: proxima
         ? `Próxima consulta: ${quando}, às ${proxima.hora.replace(":", "h")}, com ${proxima.profissional}`
         : "Sem consulta marcada",

@@ -1,7 +1,12 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { montarAReceber, type Filtro } from "@/lib/aReceber";
+import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import {
+  montarAReceber,
+  type Filtro,
+  type PacienteNaFila,
+} from "@/lib/aReceber";
 import { base } from "@/lib/dados";
 import {
   mudarSituacao,
@@ -9,7 +14,7 @@ import {
   SEM_REGISTROS,
   type Registros,
 } from "@/lib/registros";
-import { Aviso, type Mensagem } from "./Aviso";
+import { Aviso } from "./Aviso";
 import { Fila } from "./Fila";
 import { IdadeDaDivida } from "./IdadeDaDivida";
 import { Numeros } from "./Kpis";
@@ -21,13 +26,18 @@ const agora = () =>
     .toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
     .replace(":", "h");
 
+const focarPaciente = () =>
+  document.getElementById("paciente")?.focus({ preventScroll: true });
+
+/** A última ação, com o que é preciso para voltar atrás. */
+type Acao = { texto: string; antes?: Registros; depois?: Registros };
+
 export function AReceber() {
   const { registros } = useRegistros();
   const [filtro, setFiltro] = useState<Filtro>("consulta");
   const [escolhida, setEscolhida] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<Mensagem | null>(null);
+  const [acao, setAcao] = useState<Acao | null>(null);
   const painel = useRef<HTMLDivElement>(null);
-  const fecharAviso = useCallback(() => setAviso(null), []);
 
   // O Next guarda a tela ao trocar de rota. Quem volta começa de novo pela
   // paciente com a consulta mais próxima.
@@ -35,44 +45,48 @@ export function AReceber() {
     () => () => {
       setFiltro("consulta");
       setEscolhida(null);
-      setAviso(null);
     },
     [],
   );
 
   const visao = montarAReceber(base.consultas, base.hoje, registros);
   const fila = visao.filas[filtro];
-  const paciente = fila.find((p) => p.paciente === escolhida) ?? fila[0];
+  // Uma ação pode tirar a paciente do filtro. O painel continua nela, para
+  // ninguém cobrar a próxima da fila por engano.
+  const paciente: PacienteNaFila | undefined =
+    visao.filas.todos.find((p) => p.paciente === escolhida) ?? fila[0];
   const temRegistros = Object.keys(registros.historico).length > 0;
 
-  const avisar = (texto: string, desfazer?: () => void) =>
-    setAviso({ id: Date.now(), texto, desfazer });
-
   function aplicar(novo: { registros: Registros; aviso: string }) {
-    const anterior = registros;
-    // Sem isto, pagar a primeira da fila faria a tela pular para a próxima.
-    setEscolhida(paciente.paciente);
+    setEscolhida(paciente?.paciente ?? null);
     salvarRegistros(novo.registros);
-    avisar(novo.aviso, () => {
-      salvarRegistros(anterior);
-      setAviso(null);
-      document.getElementById("paciente")?.focus({ preventScroll: true });
+    setAcao({ texto: novo.aviso, antes: registros, depois: novo.registros });
+  }
+
+  // Se outra aba registrou algo depois, desfazer apagaria esse registro.
+  const anterior = acao?.depois === registros ? acao.antes : undefined;
+  function desfazer(antes: Registros) {
+    flushSync(() => {
+      salvarRegistros(antes);
+      setAcao({ texto: "Ação desfeita." });
     });
+    focarPaciente();
+  }
+
+  function voltarAosOriginais() {
+    flushSync(() => {
+      aplicar({ registros: SEM_REGISTROS, aviso: "Dados originais de volta." });
+      setFiltro("consulta");
+      setEscolhida(null);
+    });
+    focarPaciente();
   }
 
   function escolher(nome: string) {
-    setEscolhida(nome);
+    flushSync(() => setEscolhida(nome));
+    focarPaciente();
     if (window.matchMedia("(width < 64rem)").matches) {
       painel.current?.scrollIntoView({ block: "start" });
-    }
-  }
-
-  async function copiar(texto: string) {
-    try {
-      await navigator.clipboard.writeText(texto);
-      avisar("Mensagem copiada.");
-    } catch {
-      avisar("Não deu para copiar. Selecione o texto da mensagem.");
     }
   }
 
@@ -143,7 +157,6 @@ export function AReceber() {
                   ),
                 )
               }
-              aoCopiar={copiar}
             />
           </div>
         )}
@@ -154,12 +167,7 @@ export function AReceber() {
           O que você registra fica salvo só neste navegador.{" "}
           <button
             type="button"
-            onClick={() =>
-              aplicar({
-                registros: SEM_REGISTROS,
-                aviso: "Dados originais de volta.",
-              })
-            }
+            onClick={voltarAosOriginais}
             className="min-h-11 font-semibold text-primary underline underline-offset-4"
           >
             Voltar aos dados originais
@@ -167,7 +175,14 @@ export function AReceber() {
         </p>
       )}
 
-      <Aviso mensagem={aviso} aoFechar={fecharAviso} />
+      <Aviso
+        texto={acao?.texto ?? ""}
+        aoDesfazer={anterior && (() => desfazer(anterior))}
+        aoFechar={() => {
+          setAcao(null);
+          focarPaciente();
+        }}
+      />
     </main>
   );
 }
