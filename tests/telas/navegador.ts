@@ -149,6 +149,16 @@ async function conectar(endereco: string, origem: string) {
       ["error", "warning"].includes(String(r.params?.type))
     ) {
       problemas.push(JSON.stringify(r.params?.args).slice(0, 400));
+    } else if (
+      r.method === "Log.entryAdded" &&
+      (r.params?.entry as { level: string }).level === "error" &&
+      // Pedido do navegador quando `abrir` passa pelo icon.svg, não das telas.
+      !String((r.params?.entry as { url?: string }).url).endsWith(
+        "/favicon.ico",
+      )
+    ) {
+      // Arquivo que não carregou ou conteúdo barrado pela política de segurança.
+      problemas.push(JSON.stringify(r.params?.entry).slice(0, 400));
     }
   };
 
@@ -208,6 +218,7 @@ async function conectar(endereco: string, origem: string) {
   await Promise.all([
     enviar("Page.enable"),
     enviar("Runtime.enable"),
+    enviar("Log.enable"),
     enviar("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: "reduce" }],
     }),
