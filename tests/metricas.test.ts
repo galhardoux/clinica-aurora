@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  avaliacoesSemProximoPasso,
+  avaliacoesSemConversao,
+  pacientesSemNovaConsulta,
   projetarMes,
   resumir,
   resumirMes,
@@ -118,7 +119,12 @@ test("projeção: faturado + agenda × taxa dos meses fechados", () => {
     consulta({ data: "2026-11-05", valor: 500 }),
     consulta({ data: "2026-11-06", valor: 500, status: "faltou", pago: false }),
     consulta({ data: "2026-12-02", valor: 100 }),
-    consulta({ data: "2026-12-20", valor: 400, status: "agendada", pago: false }),
+    consulta({
+      data: "2026-12-20",
+      valor: 400,
+      status: "agendada",
+      pago: false,
+    }),
   ];
   assert.deepEqual(projetarMes(lista, hoje), {
     taxa: 0.5,
@@ -128,10 +134,55 @@ test("projeção: faturado + agenda × taxa dos meses fechados", () => {
   assert.equal(projetarMes([], hoje), null);
 });
 
-test("avaliações sem próximo passo: 23 avaliações de 21 pessoas", () => {
-  assert.deepEqual(avaliacoesSemProximoPasso(consultas), {
-    avaliacoes: 23,
-    pacientes: 21,
+test("dezembro: 60 atendimentos, 19 gratuitos, 9 faltas e 9 cancelamentos", () => {
+  const { atual, comparacao } = dezembro;
+  assert.equal(atual.marcados, 78);
+  assert.equal(atual.realizados, 60);
+  assert.equal(atual.gratuitos, 19);
+  assert.equal(atual.faltas, 9);
+  assert.equal(atual.cancelamentos, 9);
+  assert.equal(comparacao!.resumo.marcados, 75);
+  assert.equal(
+    comparacao!.resumo.faltas + comparacao!.resumo.cancelamentos,
+    24,
+  );
+});
+
+test("falta e cancelamento somam no valor perdido; agendada não", () => {
+  const { valorPerdido } = resumir(
+    [
+      consulta({ valor: 100, status: "faltou", pago: false }),
+      consulta({ valor: 200, status: "cancelada", pago: false }),
+      consulta({ valor: 400, status: "agendada", pago: false }),
+      consulta({ valor: 800 }),
+    ],
+    intervaloDoMes("2026-12", hoje),
+  );
+  assert.equal(valorPerdido, 300);
+});
+
+test("17 pacientes que faltaram ou cancelaram seguem sem nova consulta", () => {
+  assert.equal(pacientesSemNovaConsulta(consultas, hoje), 17);
+});
+
+test("quem remarcou sai da conta; quem cancelou de novo, não", () => {
+  const falta = consulta({ status: "faltou", pago: false });
+  const depois = (status: "agendada" | "cancelada") =>
+    consulta({ data: "2026-12-20", status, pago: false });
+  const contar = (lista: (typeof falta)[]) =>
+    pacientesSemNovaConsulta(lista, hoje);
+  assert.equal(contar([falta]), 1);
+  assert.equal(contar([falta, falta]), 1);
+  assert.equal(contar([falta, depois("agendada")]), 0);
+  assert.equal(contar([falta, depois("cancelada")]), 1);
+  assert.equal(contar([depois("cancelada")]), 0);
+});
+
+test("avaliações sem conversão: 21 de 72 pacientes, 7 em dezembro", () => {
+  assert.deepEqual(avaliacoesSemConversao(consultas, "2026-12"), {
+    avaliados: 72,
+    semConversao: 21,
+    doMes: 7,
   });
 });
 
@@ -140,7 +191,9 @@ test("avaliação com procedimento marcado depois sai da conta; cancelado não",
   const depois = (status: "agendada" | "cancelada") =>
     consulta({ data: "2026-12-20", status, pago: false });
   const contar = (lista: (typeof avaliacao)[]) =>
-    avaliacoesSemProximoPasso(lista).avaliacoes;
+    avaliacoesSemConversao(lista, "2026-12").semConversao;
   assert.equal(contar([avaliacao, depois("agendada")]), 0);
   assert.equal(contar([avaliacao, depois("cancelada")]), 1);
+  // Um retorno gratuito não é procedimento.
+  assert.equal(contar([avaliacao, { ...depois("agendada"), valor: 0 }]), 1);
 });

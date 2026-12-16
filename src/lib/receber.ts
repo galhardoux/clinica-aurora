@@ -46,48 +46,32 @@ export function pacientesEmAberto(
   });
 }
 
-/** Consulta mais próxima primeiro; no empate, quem deve mais. */
-export function comConsultaMarcada(
-  pacientes: PacienteEmAberto[],
-): PacienteEmAberto[] {
-  return pacientes
-    .filter((p) => p.proximaConsulta !== null)
-    .sort(
-      (a, b) =>
-        porDataEHora(a.proximaConsulta!, b.proximaConsulta!) ||
-        b.total - a.total,
+/**
+ * A ordem de cobrança, igual em todas as listas: primeiro quem tem consulta, da
+ * mais próxima à mais distante; depois quem deve há mais tempo. No empate, quem
+ * deve mais.
+ */
+export function porUrgencia(a: PacienteEmAberto, b: PacienteEmAberto): number {
+  if (a.proximaConsulta && b.proximaConsulta) {
+    return (
+      porDataEHora(a.proximaConsulta, b.proximaConsulta) || b.total - a.total
     );
+  }
+  if (a.proximaConsulta) return -1;
+  if (b.proximaConsulta) return 1;
+  return b.maiorAtraso - a.maiorAtraso || b.total - a.total;
 }
+
+export const temConsultaMarcada = (p: PacienteEmAberto) =>
+  p.proximaConsulta !== null;
 
 /** Tem ao menos um atendimento em aberto há mais de 30 dias. */
-export function comMaisDe30Dias(
-  pacientes: PacienteEmAberto[],
-): PacienteEmAberto[] {
-  return pacientes
-    .filter((p) => p.maiorAtraso > 30)
-    .sort((a, b) => b.maiorAtraso - a.maiorAtraso || b.total - a.total);
-}
+export const deveHaMaisDe30Dias = (p: PacienteEmAberto) => p.maiorAtraso > 30;
 
-const FAIXAS = [
-  { rotulo: "0 a 15 dias", de: 0, ate: 15 },
-  { rotulo: "16 a 30 dias", de: 16, ate: 30 },
-  { rotulo: "31 a 60 dias", de: 31, ate: 60 },
-  { rotulo: "Mais de 60 dias", de: 61, ate: Infinity },
-];
+export type FormaUsada = { forma: FormaPagamento; parcelas: number };
 
-export function idadeDaDivida(consultas: Consulta[], hoje: string) {
-  const abertos = consultas.filter(estaEmAberto);
-  return FAIXAS.map(({ rotulo, de, ate }) => {
-    const itens = abertos.filter((c) => {
-      const dias = diasEntre(c.data, hoje);
-      return dias >= de && dias <= ate;
-    });
-    return { rotulo, atendimentos: itens.length, valor: somar(itens) };
-  });
-}
-
-/** id do atendimento → forma de pagamento */
-export type Pagamentos = Record<string, FormaPagamento>;
+/** id do atendimento → formas usadas no pagamento. Mais de uma quando foi combinado. */
+export type Pagamentos = Record<string, FormaUsada[]>;
 
 /**
  * Aplica os pagamentos registrados na tela sem alterar os dados originais.
@@ -99,8 +83,6 @@ export function aplicarPagamentos(
   pagamentos: Pagamentos,
 ): Consulta[] {
   return consultas.map((c) =>
-    estaEmAberto(c) && pagamentos[c.id]
-      ? { ...c, pago: true, forma_pagamento: pagamentos[c.id] }
-      : c,
+    estaEmAberto(c) && pagamentos[c.id] ? { ...c, pago: true } : c,
   );
 }

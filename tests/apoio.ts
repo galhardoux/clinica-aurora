@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import type { Base, Consulta } from "../src/lib/tipos.ts";
+import type { Parte } from "../src/lib/pagamento.ts";
+import type { Base, Consulta, FormaPagamento } from "../src/lib/tipos.ts";
 
 export const base: Base = JSON.parse(
   readFileSync(new URL("../src/data/dados.json", import.meta.url), "utf8"),
@@ -25,7 +26,21 @@ export function consulta(mudancas: Partial<Consulta> = {}): Consulta {
   };
 }
 
+/** Pagamento inteiro numa forma só. */
+export const numaForma = (forma: FormaPagamento = "Pix"): Parte[] => [
+  { forma, parcelas: 1, centavos: 0, ordem: 0 },
+];
+
 /** Troca o espaço que não quebra linha por um comum, para comparar textos. */
 export function semNbsp<T>(valor: T): T {
   return JSON.parse(JSON.stringify(valor).replaceAll(" ", " "));
+}
+
+/** Sorteio que se repete: a mesma semente dá sempre a mesma sequência. */
+export function sorteio(semente: number) {
+  let s = semente;
+  return (limite: number) => {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    return Math.floor((s / 2147483648) * limite);
+  };
 }

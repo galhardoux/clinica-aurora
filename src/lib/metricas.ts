@@ -16,11 +16,20 @@ const noIntervalo = (consultas: Consulta[], { inicio, fim }: Intervalo) =>
 export const entraNoFaturamento = (c: Consulta) =>
   c.status === "realizada" && c.pago;
 
+const naoAconteceu = (c: Consulta) =>
+  c.status === "faltou" || c.status === "cancelada";
+
 export type Resumo = {
   faturamento: number;
+  /** Tudo o que estava marcado, tenha acontecido ou não. */
+  marcados: number;
   realizados: number;
+  /** Realizados a R$ 0: avaliações e retornos. */
+  gratuitos: number;
   faltas: number;
   cancelamentos: number;
+  /** Quanto valiam as consultas com falta ou cancelamento. */
+  valorPerdido: number;
   /** Média dos procedimentos pagos. Avaliações e retornos a R$ 0 ficam fora. */
   valorMedio: number | null;
   porCanal: Record<string, number>;
@@ -30,6 +39,7 @@ export function resumir(consultas: Consulta[], intervalo: Intervalo): Resumo {
   const periodo = noIntervalo(consultas, intervalo);
   const faturadas = periodo.filter(entraNoFaturamento);
   const cobradas = faturadas.filter((c) => c.valor > 0);
+  const realizadas = periodo.filter((c) => c.status === "realizada");
   const contar = (status: Consulta["status"]) =>
     periodo.filter((c) => c.status === status).length;
 
@@ -40,9 +50,12 @@ export function resumir(consultas: Consulta[], intervalo: Intervalo): Resumo {
 
   return {
     faturamento: somar(faturadas),
-    realizados: contar("realizada"),
+    marcados: periodo.length,
+    realizados: realizadas.length,
+    gratuitos: realizadas.filter((c) => c.valor === 0).length,
     faltas: contar("faltou"),
     cancelamentos: contar("cancelada"),
+    valorPerdido: somar(periodo.filter(naoAconteceu)),
     valorMedio: cobradas.length ? somar(cobradas) / cobradas.length : null,
     porCanal,
   };
@@ -127,23 +140,42 @@ export function projetarMes(
   return { taxa, agendado, total: faturado + agendado * taxa };
 }
 
-/** Avaliações feitas sem nenhum procedimento pago marcado ou realizado depois. */
-export function avaliacoesSemProximoPasso(consultas: Consulta[]) {
-  const quando = (c: Consulta) => c.data + c.hora;
+const pacientes = (consultas: Consulta[]) =>
+  new Set(consultas.map((c) => c.paciente)).size;
+
+/** O paciente tem, depois desta consulta, outra que serve e que aconteceu ou está marcada? */
+const temDepois = (
+  consultas: Consulta[],
+  antes: Consulta,
+  serve: (c: Consulta) => boolean = () => true,
+) =>
+  consultas.some(
+    (c) =>
+      c.paciente === antes.paciente &&
+      c.data + c.hora > antes.data + antes.hora &&
+      (c.status === "agendada" || c.status === "realizada") &&
+      serve(c),
+  );
+
+/** Quantos pacientes faltaram ou cancelaram até hoje e não têm consulta depois. */
+export const pacientesSemNovaConsulta = (consultas: Consulta[], hoje: string) =>
+  pacientes(
+    consultas.filter(
+      (c) => c.data <= hoje && naoAconteceu(c) && !temDepois(consultas, c),
+    ),
+  );
+
+/** Avaliações feitas sem procedimento marcado ou realizado depois, em pacientes. */
+export function avaliacoesSemConversao(consultas: Consulta[], mes: string) {
   const avaliacoes = consultas.filter(
-    (a) =>
-      a.procedimento === "Avaliação" &&
-      a.status === "realizada" &&
-      !consultas.some(
-        (c) =>
-          c.paciente === a.paciente &&
-          quando(c) > quando(a) &&
-          c.valor > 0 &&
-          (c.status === "agendada" || c.status === "realizada"),
-      ),
+    (c) => c.procedimento === "Avaliação" && c.status === "realizada",
+  );
+  const semConversao = avaliacoes.filter(
+    (a) => !temDepois(consultas, a, (c) => c.valor > 0),
   );
   return {
-    avaliacoes: avaliacoes.length,
-    pacientes: new Set(avaliacoes.map((a) => a.paciente)).size,
+    avaliados: pacientes(avaliacoes),
+    semConversao: pacientes(semConversao),
+    doMes: pacientes(semConversao.filter((c) => mesDe(c.data) === mes)),
   };
 }

@@ -23,10 +23,12 @@ export function emMil(valor: number): string {
 
 /** R$ 56,4 mil · abaixo de mil, o valor exato */
 export function dinheiroCurto(valor: number): string {
-  return Math.abs(valor) >= 1000
-    ? `R$${NBSP}${emMil(valor)}`
-    : dinheiro(valor);
+  return Math.abs(valor) >= 1000 ? `R$${NBSP}${emMil(valor)}` : dinheiro(valor);
 }
+
+/** 165.644 → 166.000. Projeção não tem precisão para mostrar centenas. */
+export const emMilhares = (valor: number) =>
+  valor < 1000 ? Math.round(valor) : Math.round(valor / 1000) * 1000;
 
 /** 0,2123 → 21% · 0,0649 → 6,5%. Sem sinal: a direção vai na seta ou no texto. */
 export function porcentagem(fracao: number): string {
@@ -38,6 +40,10 @@ export function porcentagem(fracao: number): string {
 export function diaMes(data: string): string {
   return `${data.slice(8, 10)}/${data.slice(5, 7)}`;
 }
+
+/** 2026-12-11 → 11/12/26 */
+export const dataCurta = (data: string) =>
+  `${diaMes(data)}/${data.slice(2, 4)}`;
 
 const MESES = [
   "janeiro",
@@ -67,12 +73,6 @@ export function diaDaSemana(data: string): string {
   return new Date(`${data}T00:00:00Z`)
     .toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" })
     .replace("-feira", "");
-}
-
-/** 2026-12-11 → Sexta, 11 de dezembro */
-export function dataPorExtenso(data: string): string {
-  const dia = Number(data.slice(8, 10));
-  return `${maiuscula(diaDaSemana(data))}, ${dia} de ${nomeDoMes(data)}`;
 }
 
 /** 1 atendimento · 2 atendimentos */

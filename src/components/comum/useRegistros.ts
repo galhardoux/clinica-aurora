@@ -32,6 +32,16 @@ export function salvarRegistros(novos: Registros) {
   avisar();
 }
 
+/** Volta atrás, a menos que outra ação ou outra aba já tenha mudado os registros. */
+export function desfazerRegistros(
+  antes: Registros,
+  depois: Registros,
+): boolean {
+  if (ler() !== depois) return false;
+  salvarRegistros(antes);
+  return true;
+}
+
 /** Mudança feita em outra aba. */
 function aoMudarEmOutraAba(evento: StorageEvent) {
   if (evento.key !== CHAVE && evento.key !== null) return;
@@ -40,7 +50,8 @@ function aoMudarEmOutraAba(evento: StorageEvent) {
 }
 
 function assinar(ouvinte: () => void) {
-  if (ouvintes.size === 0) window.addEventListener("storage", aoMudarEmOutraAba);
+  if (ouvintes.size === 0)
+    window.addEventListener("storage", aoMudarEmOutraAba);
   ouvintes.add(ouvinte);
   return () => {
     ouvintes.delete(ouvinte);

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  dataPorExtenso,
+  dataCurta,
+  diaDaSemana,
   diaMes,
   dinheiro,
   dinheiroCurto,
@@ -29,8 +30,10 @@ test("AC-12: porcentagem com vírgula, uma casa abaixo de 10%", () => {
 
 test("AC-12: data como dia/mês", () => {
   assert.equal(diaMes("2026-12-11"), "11/12");
+  assert.equal(dataCurta("2026-12-11"), "11/12/26");
 });
 
-test("AC-12: data por extenso sai do dado, sem depender de fuso", () => {
-  assert.equal(dataPorExtenso("2026-12-11"), "Sexta, 11 de dezembro");
+test("AC-12: o dia da semana sai do dado, sem depender de fuso", () => {
+  assert.equal(diaDaSemana("2026-12-11"), "sexta");
+  assert.equal(diaDaSemana("2026-12-12"), "sábado");
 });

@@ -1,10 +1,7 @@
 export type Status = "realizada" | "agendada" | "cancelada" | "faltou";
 
 export type FormaPagamento =
-  | "Pix"
-  | "Cartão de crédito"
-  | "Cartão de débito"
-  | "Dinheiro";
+  "Pix" | "Cartão de crédito" | "Cartão de débito" | "Dinheiro";
 
 export type Consulta = {
   id: string;

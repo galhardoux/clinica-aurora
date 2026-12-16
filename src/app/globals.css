@@ -1,42 +1,133 @@
 @import "tailwindcss";
 
-/* Direção visual "Aurora Calma". */
-@theme {
-  --color-bg: #f7f4ef;
-  --color-surface: #ffffff;
-  --color-ink: #1c1917;
-  --color-muted: #6b635b;
-  --color-line: #e7e1d8;
-  --color-line-strong: #d6cec3;
-  --color-primary: #1f5e56;
-  --color-primary-hover: #184c46;
-  --color-primary-soft: #e3eeeb;
-  --color-bar: #6d948d;
-  --color-accent: #c8a97e;
-  --color-success: #2a7046;
-  --color-warning: #985600;
-  --color-warning-soft: #fbf0dc;
-  --color-danger: #b4321f;
-}
-
+/*
+ * Cores pelo papel que têm na tela. Os neutros são o mist do Tailwind; ação e mês
+ * atual são teal. Os tons em hexadecimal são misturas de teal com mist ou branco.
+ */
 @theme inline {
+  --color-bg: var(--color-mist-50);
+  --color-surface: var(--color-white);
+  --color-subtle: #f3f8f7;
+  --color-ink: var(--color-mist-900);
+  --color-ink-soft: var(--color-mist-700);
+  --color-muted: var(--color-mist-600);
+  --color-line: #e0e8e7;
+  --color-line-strong: #c9d6d4;
+  --color-field: var(--color-mist-500);
+
+  --color-primary: var(--color-teal-700);
+  --color-primary-strong: var(--color-teal-800);
+  --color-primary-line: #8cc3bc;
+
+  --color-shell: #edf5f3;
+  --color-shell-hover: #dcebe8;
+  --color-shell-active: #d3e8e4;
+  --color-icon: #4b6866;
+
+  --color-success: var(--color-emerald-700);
+  --color-danger: var(--color-red-700);
+  --color-warning-soft: var(--color-amber-50);
+  --color-warning-line: #f5e3a9;
+
+  --color-chart-current: var(--color-teal-700);
+  --color-chart-previous: #b3d5cf;
+  --color-chart-forecast: #e6f3f0;
+
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-heading: var(--font-jakarta), var(--font-inter), sans-serif;
 }
 
-@layer base {
-  html {
-    /* O aviso fixo no rodapé não cobre o controle que recebe o foco. */
-    scroll-padding-bottom: 6rem;
-  }
+@theme {
+  --text-support: 0.8125rem;
+  --text-support--line-height: 1.5;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5;
+  --text-figure: 2.25rem;
+  --text-figure--line-height: 1.2;
+  --text-figure--letter-spacing: -0.02em;
 
+  --ease-padrao: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --animate-surgir: surgir 0.2s ease-out;
+  --animate-subir: subir 0.28s var(--ease-padrao);
+  --animate-descer: descer 0.18s ease-in forwards;
+
+  @keyframes surgir {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes subir {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+  @keyframes descer {
+    to {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
+
+/* Janela baixa, como a de um zoom de 400%: a página inteira rola, sem partes fixas. */
+@custom-variant baixa (@media (max-height: 26rem));
+
+/* Só quem usa mouse troca a barra de rolagem do sistema pela da tela. */
+@custom-variant com-mouse (@media (hover: hover) and (pointer: fine));
+
+@layer base {
   body {
     background: var(--color-bg);
     color: var(--color-ink);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  /* A Jakarta junta demais as palavras em tamanhos grandes. */
+  .font-heading {
+    letter-spacing: -0.01em;
+    word-spacing: 0.04em;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
   }
 
   :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+  }
+}
+
+/* Com menos movimento, nada se desloca: as entradas e saídas só mudam a opacidade. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes surgir {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes subir {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes descer {
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+/* O alto contraste do sistema troca as cores do HTML, mas não as do SVG. */
+@media (forced-colors: active) {
+  svg {
+    forced-color-adjust: auto;
+  }
+  .recharts-surface text:not(.fill-white) {
+    fill: CanvasText;
   }
 }
