@@ -82,6 +82,8 @@ export function useBarraDeRolagem({ area, trilho, rolaComTeclado }: Opcoes) {
     };
 
     const girar = (e: WheelEvent) => {
+      // A lista de um campo aberto tem a própria rolagem.
+      if ((e.target as Element).closest("select")) return;
       // Só a roda do mouse anda em passos de 120. Touchpad e toque já são contínuos.
       const passos = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
       const ehRoda = !!passos && passos % 120 === 0;

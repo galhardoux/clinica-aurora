@@ -33,7 +33,7 @@ test("AC-02: indicadores com a base de comparação escrita", () => {
       comparacao: "em relação ao mesmo período em novembro (R$ 46,5 mil)",
     },
     {
-      rotulo: "Atendimentos",
+      rotulo: "Atendimentos realizados",
       valor: "60",
       variacao: { direcao: "alta", quanto: "18%" },
       comparacao: "em relação ao mesmo período em novembro (51)",

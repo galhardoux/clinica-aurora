@@ -151,30 +151,50 @@ function LinhaDaForma({
         />
       )}
       {forma === "Cartão de crédito" && (
-        <span
-          className={`relative @min-[35rem]:col-start-3 ${
+        <SeletorDeParcelas
+          centavos={centavos}
+          parcelas={parcelas}
+          aoParcelar={aoParcelar}
+          className={`@min-[35rem]:col-start-3 ${
             combinado ? "" : "@max-[35rem]:col-span-full"
           }`}
-        >
-          <select
-            aria-label="Parcelas no cartão de crédito"
-            value={parcelas}
-            onChange={(e) => aoParcelar(Number(e.target.value))}
-            className={`${CAMPO} appearance-none pr-9 pl-3`}
-          >
-            {opcoesDeParcelas(centavos).map((opcao) => (
-              <option key={opcao.parcelas} value={opcao.parcelas}>
-                {opcao.rotulo}
-              </option>
-            ))}
-          </select>
-          <Icone
-            nome="seta"
-            className="pointer-events-none absolute top-3 right-2.5 rotate-180 text-icon"
-          />
-        </span>
+        />
       )}
     </div>
+  );
+}
+
+function SeletorDeParcelas({
+  centavos,
+  parcelas,
+  aoParcelar,
+  className,
+}: {
+  centavos: number;
+  parcelas: number;
+  aoParcelar: (parcelas: number) => void;
+  className: string;
+}) {
+  return (
+    <span className={`relative ${className}`}>
+      <select
+        aria-label="Parcelas no cartão de crédito"
+        value={parcelas}
+        onChange={(e) => aoParcelar(Number(e.target.value))}
+        className={`${CAMPO} seletor peer pr-9 pl-3 tabular-nums transition-colors hover:border-primary open:border-primary`}
+      >
+        {opcoesDeParcelas(centavos).map((opcao) => (
+          <option key={opcao.parcelas} value={opcao.parcelas}>
+            {opcao.rotulo}
+          </option>
+        ))}
+      </select>
+      {/* Para baixo quando fechado, para cima quando aberto. */}
+      <Icone
+        nome="seta"
+        className="pointer-events-none absolute top-3 right-2.5 rotate-180 text-icon transition-transform duration-200 ease-padrao peer-open:rotate-0 peer-open:text-primary"
+      />
+    </span>
   );
 }
 

@@ -103,6 +103,63 @@
   }
 }
 
+/*
+ * A lista do campo segue o visual da tela onde o navegador permite (base-select).
+ * Nos outros, abre a lista do sistema. Teclado e leitor de tela são os nativos.
+ */
+@layer components {
+  .seletor {
+    appearance: none;
+    align-items: center;
+
+    @supports (appearance: base-select) {
+      appearance: base-select;
+    }
+
+    &::picker-icon {
+      display: none;
+    }
+
+    &::picker(select) {
+      appearance: base-select;
+      /* Corta a 8ª opção ao meio, para mostrar que a lista continua. */
+      max-height: 19.5rem;
+      margin-block: 0.25rem;
+      padding: 0.25rem;
+      border: 1px solid var(--color-line-strong);
+      border-radius: 0.75rem;
+      background: var(--color-surface);
+      box-shadow: 0 6px 20px rgb(28 25 23 / 0.1);
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-mist-400) transparent;
+      animation: var(--animate-surgir);
+    }
+
+    option {
+      min-height: 2.5rem;
+      padding-inline: 0.625rem;
+      border-radius: 0.5rem;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--color-shell-hover);
+      }
+      &:focus-visible {
+        outline-offset: -2px;
+      }
+      &:checked {
+        color: var(--color-primary-strong);
+        font-weight: 500;
+      }
+      &::checkmark {
+        order: 1;
+        margin-left: auto;
+        color: var(--color-primary);
+      }
+    }
+  }
+}
+
 /* Com menos movimento, nada se desloca: as entradas e saídas só mudam a opacidade. */
 @media (prefers-reduced-motion: reduce) {
   @keyframes surgir {

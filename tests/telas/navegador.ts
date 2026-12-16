@@ -192,6 +192,18 @@ async function conectar(endereco: string, origem: string) {
       await Promise.allSettled(document.getAnimations().map((a) => a.finished));
     })()`);
 
+  async function apontar(seletor: string) {
+    const [x, y] = await rodar<number[]>(`(() => {
+      const e = document.querySelector(${JSON.stringify(seletor)});
+      e.scrollIntoView({ block: "center" });
+      const r = e.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    })()`);
+    await enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await assentar();
+    return [x, y];
+  }
+
   // Com menos movimento, o gráfico já nasce pronto e os testes não dependem de tempo.
   await Promise.all([
     enviar("Page.enable"),
@@ -251,14 +263,14 @@ async function conectar(endereco: string, origem: string) {
     },
 
     /** Leva o mouse até o meio do elemento. */
-    async apontar(seletor: string) {
-      const [x, y] = await rodar<number[]>(`(() => {
-        const e = document.querySelector(${JSON.stringify(seletor)});
-        e.scrollIntoView({ block: "center" });
-        const r = e.getBoundingClientRect();
-        return [r.x + r.width / 2, r.y + r.height / 2];
-      })()`);
-      await enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    apontar,
+
+    /** Clique com o mouse, como o de uma pessoa. Abre campos que o click() não abre. */
+    async pressionar(seletor: string) {
+      const [x, y] = await apontar(seletor);
+      const clique = { x, y, button: "left", clickCount: 1 };
+      for (const type of ["mousePressed", "mouseReleased"])
+        await enviar("Input.dispatchMouseEvent", { type, ...clique });
       await assentar();
     },
 

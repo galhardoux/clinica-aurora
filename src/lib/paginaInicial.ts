@@ -214,7 +214,7 @@ export function montarPaginaInicial(
         dinheiroCurto,
       ),
       indicador(
-        "Atendimentos",
+        "Atendimentos realizados",
         atual.realizados,
         antes?.realizados,
         String,

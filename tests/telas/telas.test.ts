@@ -123,7 +123,7 @@ const DEFEITOS = `(() => {
   // Dois textos desenhados um em cima do outro.
   const cabecalho = document.querySelector("header").getBoundingClientRect().bottom;
   const folhas = visiveis
-    .filter((e) => !e.closest(".fixed, [inert]"))
+    .filter((e) => !e.closest(".fixed, [inert], option"))
     .flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).flatMap((n) => {
       const f = document.createRange(); f.selectNodeContents(n);
       const rolavel = e.closest(".overflow-y-auto:not(main)")?.getBoundingClientRect();
@@ -381,6 +381,32 @@ test("só com o teclado: pagamento combinado, ver nas duas telas e desfazer", as
   await p.clicar("Desfazer");
   assert.equal(await status(), "Ação desfeita.");
   await conferirPaginaInicial(NINGUEM);
+});
+
+test("o campo de parcelas abre, gira a seta, escolhe e fecha com Esc", async () => {
+  const campo = () =>
+    p.rodar(`(() => {
+      const e = document.querySelector("select");
+      const seta = getComputedStyle(e.nextElementSibling).rotate;
+      return [e.matches(":open") ? "aberto" : "fechado", seta === "180deg" ? "seta para baixo" : "seta para cima", e.selectedOptions[0].text.split(" ")[0]];
+    })()`);
+
+  for (const largura of [1440, 320]) {
+    await p.tamanho(largura);
+    await p.abrir("/a-receber");
+    await p.clicar("Marcar como recebido");
+    await p.clicar("Cartão de crédito");
+    assert.deepEqual(await campo(), ["fechado", "seta para baixo", "À"]);
+    await p.pressionar("select");
+    assert.deepEqual(await campo(), ["aberto", "seta para cima", "À"]);
+    assert.deepEqual(await p.rodar(DEFEITOS), [], `aberto em ${largura} px`);
+    await p.pressionar("option:nth-child(3)");
+    assert.deepEqual(await campo(), ["fechado", "seta para baixo", "3x"]);
+    await p.pressionar("select");
+    await p.tecla("Escape");
+    await p.assentar();
+    assert.deepEqual(await campo(), ["fechado", "seta para baixo", "3x"]);
+  }
 });
 
 test("os registros continuam lá ao recarregar a página", async () => {
