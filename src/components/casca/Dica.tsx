@@ -49,7 +49,11 @@ export function Dica({
     clearTimeout(espera.current);
     espera.current = setTimeout(acao, ms);
   }
-  const fechar = () => agendar(() => setLugar(null), 0);
+  // Na hora: a dica não pode cobrir o próximo botão que recebe o foco.
+  function fechar() {
+    clearTimeout(espera.current);
+    setLugar(null);
+  }
 
   function abrir(botao: Element) {
     const r = botao.getBoundingClientRect();

@@ -63,7 +63,7 @@ export function MenuLateral({ recolhido, gavetaAberta, aoNavegar }: Props) {
       id="menu"
       aria-label="Principal"
       data-recolhido={recolhido || undefined}
-      className={`group/menu flex w-64 flex-none scrollbar-none flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain border-r border-line bg-shell px-3 py-2 transition-[width,transform,visibility] duration-340 ease-padrao lg:data-recolhido:w-18 max-lg:fixed max-lg:top-16 max-lg:bottom-0 max-lg:left-0 max-lg:z-5 ${
+      className={`group/menu flex w-64 flex-none scrollbar-none flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain border-r border-line bg-shell px-3 py-2 transition-[width,transform,visibility] duration-340 ease-padrao lg:data-recolhido:w-18 max-lg:fixed max-lg:top-(--cabecalho) max-lg:bottom-0 max-lg:left-0 max-lg:z-5 ${
         gavetaAberta
           ? "max-lg:shadow-xl"
           : "max-lg:invisible max-lg:-translate-x-full"

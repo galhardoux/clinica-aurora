@@ -1,21 +1,19 @@
-import { Dica } from "@/components/casca/Dica";
 import { Icone } from "@/components/comum/Icone";
+import { base } from "@/lib/dados";
+import { mesesComDados } from "@/lib/paginaInicial";
+import { Dica } from "./Dica";
+import { useMesExibido } from "./MesExibido";
 
-type Mes = { mes: string; nome: string };
+/** Do mais antigo ao corrente. */
+const MESES = mesesComDados(base.consultas, base.hoje);
+
+type Mes = (typeof MESES)[number];
 
 /** Passa de um mês para o outro. O leitor de tela ouve o mês novo. */
-export function SeletorDeMes({
-  meses,
-  selecionado,
-  aoEscolher,
-}: {
-  /** Do mais antigo ao corrente. */
-  meses: Mes[];
-  selecionado: string;
-  aoEscolher: (mes: string) => void;
-}) {
-  const i = meses.findIndex(({ mes }) => mes === selecionado);
-  const atual = meses[i];
+export function SeletorDeMes() {
+  const { mes, escolherMes } = useMesExibido();
+  const i = MESES.findIndex((m) => m.mes === mes);
+  const atual = MESES[i];
   if (!atual) return null;
 
   return (
@@ -24,11 +22,11 @@ export function SeletorDeMes({
       aria-label="Mês exibido"
       className="inline-flex items-center rounded-xl border border-line-strong bg-surface"
     >
-      <Passo para={meses[i - 1]} sentido="anterior" aoEscolher={aoEscolher} />
+      <Passo para={MESES[i - 1]} sentido="anterior" aoEscolher={escolherMes} />
       <p aria-live="polite" className="min-w-36 text-center font-medium">
         {atual.nome} de {atual.mes.slice(0, 4)}
       </p>
-      <Passo para={meses[i + 1]} sentido="seguinte" aoEscolher={aoEscolher} />
+      <Passo para={MESES[i + 1]} sentido="seguinte" aoEscolher={escolherMes} />
     </div>
   );
 }

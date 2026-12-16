@@ -473,10 +473,25 @@ test("navegação entre meses: teclado, limites, dívida igual e mês guardado",
   await p.assentar();
   assert.equal(await mes(), "Outubro de 2026");
 
+  // No centro do cabeçalho, em qualquer largura. Em A receber, não aparece.
+  for (const largura of [320, 768, 1024, 1440]) {
+    await p.tamanho(largura);
+    await p.assentar();
+    const [centro, dentro] = await p.rodar<[number, boolean]>(`(() => {
+      const e = document.querySelector("header [aria-label='Mês exibido']");
+      const r = e.getBoundingClientRect();
+      const c = document.querySelector("header").getBoundingClientRect();
+      return [r.x + r.width / 2, r.top >= c.top && r.bottom <= c.bottom];
+    })()`);
+    assert.ok(Math.abs(centro - largura / 2) <= 1, `${largura} px: ${centro}`);
+    assert.ok(dentro, `${largura} px: dentro do cabeçalho`);
+  }
+
   // Ir até A receber e voltar não perde o mês.
   await p.clicar("Ver lista de cobrança");
   await p.rodar(`new Promise((r) => setTimeout(r, 600))`);
   assert.equal(await p.rodar("location.pathname"), "/a-receber");
+  assert.equal(await mes(), undefined);
   await p.clicar("Página inicial");
   await p.rodar(`new Promise((r) => setTimeout(r, 600))`);
   assert.equal(await mes(), "Outubro de 2026");
