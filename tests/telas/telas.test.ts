@@ -413,6 +413,16 @@ test("os módulos que ainda não existem avisam em vez de falhar", async () => {
   assert.equal(await p.rodar("location.pathname"), "/");
 });
 
+test("cada tela tem o seu título na aba", async () => {
+  for (const [rota, titulo] of [
+    ["/", "Página inicial · Clínica Aurora"],
+    ["/a-receber", "A receber · Clínica Aurora"],
+  ]) {
+    await p.abrir(rota);
+    assert.equal(await p.rodar("document.title"), titulo);
+  }
+});
+
 test("em telas estreitas, o menu abre por cima, fecha com Esc e devolve o foco", async () => {
   await p.tamanho(375, 740);
   await p.abrir("/");
