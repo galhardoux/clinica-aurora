@@ -41,7 +41,8 @@ export type Indicador = {
 export type CanalNoGrafico = {
   nome: string;
   atual: number;
-  anterior: number;
+  /** Nulo quando não há mês anterior. */
+  anterior: number | null;
   variacao: Variacao | null;
 };
 
@@ -51,6 +52,7 @@ export type MesNoGrafico = {
   /** Quanto ainda deve entrar pela agenda. Zero nos meses fechados. */
   previsto: number;
   corrente: boolean;
+  selecionado: boolean;
 };
 
 export type PontoDeAtencao = {
@@ -62,23 +64,35 @@ export type PontoDeAtencao = {
 
 export type PaginaInicial = {
   titulo: string;
-  previsao: string;
-  /** R$ 64,1 mil. Nulo quando ninguém deve nada. */
-  emAberto: string | null;
+  /** Uma frase a mais sobre o mês: a previsão dele ou o total. */
+  contexto: string;
+  /** O que o título não conta. Nulo quando não há pagamento pendente. */
+  atencao: string | null;
   indicadores: Indicador[];
   periodo: string;
-  aReceber: { valor: string; linhas: string[] };
+  aReceber: { pendente: boolean; valor: string; linhas: string[] };
   mudanca: { titulo: string; texto: string };
   canais: {
     periodo: string;
     mesAtual: string;
-    mesAnterior: string;
+    /** Nulo quando não há mês anterior. */
+    mesAnterior: string | null;
     itens: CanalNoGrafico[];
   };
   meses: { itens: MesNoGrafico[]; nota: string | null };
   faltas: PontoDeAtencao;
   avaliacoes: PontoDeAtencao;
 };
+
+/** Meses com dados até hoje, do mais antigo ao corrente. */
+export function mesesComDados(consultas: Consulta[], hoje: string) {
+  const meses = new Set(
+    consultas.filter((c) => c.data <= hoje).map((c) => mesDe(c.data)),
+  );
+  return [...meses]
+    .sort()
+    .map((mes) => ({ mes, nome: maiuscula(nomeDoMes(mes)) }));
+}
 
 /** Nula quando não há base para comparar. */
 function comparar(
@@ -106,10 +120,11 @@ const inteiro = (valor: number) => dinheiro(Math.round(valor));
 export function montarPaginaInicial(
   consultas: Consulta[],
   hoje: string,
+  mes = mesDe(hoje),
 ): PaginaInicial {
-  const mes = mesDe(hoje);
   const resumo = resumirMes(consultas, mes, hoje);
-  const { atual, comparacao, canais } = resumo;
+  const { atual, comparacao, canais, intervalo } = resumo;
+  const emAndamento = intervalo.parcial;
   const antes = comparacao?.resumo;
   const nome = nomeDoMes(mes);
   const anterior = nomeDoMes(mesAnterior(mes));
@@ -117,7 +132,7 @@ export function montarPaginaInicial(
 
   const abertos = consultas.filter(estaEmAberto);
   const antigos = abertos.filter((c) => diasEntre(c.data, hoje) > 30);
-  const meses = mesesDoGrafico(consultas, hoje);
+  const meses = mesesDoGrafico(consultas, hoje, mes);
   const primeiroMes = consultas
     .map((c) => c.data)
     .reduce((a, b) => (a < b ? a : b), hoje);
@@ -125,12 +140,15 @@ export function montarPaginaInicial(
 
   return {
     titulo: titulo(),
-    previsao: previsao(),
-    emAberto: abertos.length ? dinheiroCurto(somar(abertos)) : null,
+    contexto: emAndamento ? previsao() : totalDoMes(),
+    atencao: atencao(),
     indicadores: indicadores(),
-    periodo: `Valores considerando o período de ${diaMes(`${mes}-01`)} até a data de hoje (${diaMes(hoje)}).`,
+    periodo: emAndamento
+      ? `Valores considerando o período de ${diaMes(intervalo.inicio)} até a data de hoje (${diaMes(hoje)}).`
+      : `Valores do mês inteiro, de ${diaMes(intervalo.inicio)} a ${diaMes(intervalo.fim)}.`,
     aReceber: abertos.length
       ? {
+          pendente: true,
           valor: dinheiroCurto(somar(abertos)),
           linhas: [
             `${plural(abertos.length, "atendimento", "atendimentos")} de ${plural(
@@ -142,21 +160,26 @@ export function montarPaginaInicial(
           ],
         }
       : {
+          pendente: false,
           valor: dinheiro(0),
           linhas: ["Tudo o que foi atendido já entrou no caixa."],
         },
     mudanca: {
-      titulo: `O que mudou em relação a ${anterior}`,
-      texto: mudanca(),
+      titulo: antes
+        ? `O que mudou em relação a ${anterior}`
+        : "De onde veio o faturamento",
+      texto: antes ? mudanca() : maiorCanal(),
     },
     canais: {
-      periodo: `Do dia 1 ao dia ${Number(hoje.slice(8))} de cada mês`,
+      periodo: emAndamento
+        ? `Do dia 1 ao dia ${Number(hoje.slice(8))}${antes ? " de cada mês" : ""}`
+        : "Mês inteiro",
       mesAtual: maiuscula(nome),
-      mesAnterior: maiuscula(anterior),
+      mesAnterior: antes ? maiuscula(anterior) : null,
       itens: canais.map((c) => ({
         nome: c.canal,
         atual: c.valor,
-        anterior: c.anterior ?? 0,
+        anterior: c.anterior,
         variacao: comparar(c.valor, c.anterior),
       })),
     },
@@ -167,14 +190,34 @@ export function montarPaginaInicial(
 
   function titulo(): string {
     const doMes = maiuscula(nome);
+    const ateAqui = emAndamento ? " até aqui" : "";
     if (!faturamento) {
-      return `${doMes} faturou ${dinheiroCurto(atual.faturamento)} até aqui.`;
+      return `${doMes} faturou ${dinheiroCurto(atual.faturamento)}${ateAqui}.`;
     }
+    const verbo = emAndamento ? "está" : "fechou";
     if (faturamento.direcao === "igual") {
-      return `${doMes} está igual a ${anterior} até aqui.`;
+      return `${doMes} ${verbo} igual a ${anterior}${ateAqui}.`;
     }
     const posicao = faturamento.direcao === "alta" ? "acima" : "abaixo";
-    return `${doMes} está ${faturamento.quanto} ${posicao} de ${anterior} até aqui.`;
+    return `${doMes} ${verbo} ${faturamento.quanto} ${posicao} de ${anterior}${ateAqui}.`;
+  }
+
+  function totalDoMes(): string {
+    return faturamento
+      ? `O mês inteiro faturou ${dinheiroCurto(atual.faturamento)}.`
+      : "";
+  }
+
+  /** No mês em andamento, vale tudo o que está em aberto. Num mês fechado, só o que é dele. */
+  function atencao(): string | null {
+    const lista = emAndamento
+      ? abertos
+      : abertos.filter((c) => mesDe(c.data) === mes);
+    if (!lista.length) return null;
+    const valor = dinheiroCurto(somar(lista));
+    return emAndamento
+      ? `${valor} de atendimentos que já aconteceram e não foram pagos.`
+      : `${valor} de atendimentos de ${nome} ainda não foram pagos.`;
   }
 
   function previsao(): string {
@@ -202,7 +245,7 @@ export function montarPaginaInicial(
       comparacao:
         base === null || base === undefined
           ? `Sem valores de ${anterior} para comparar`
-          : `em relação ao mesmo período em ${anterior} (${formatar(base)})`,
+          : `em relação a${emAndamento ? "o mesmo período em" : ""} ${anterior} (${formatar(base)})`,
       nota,
     });
 
@@ -237,18 +280,32 @@ export function montarPaginaInicial(
 
   function mudanca(): string {
     if (!faturamento || !canais.length) {
-      return `Ainda não há valores de ${anterior} para comparar.`;
+      return `Não há faturamento em ${anterior} para comparar.`;
     }
     const { direcao } = faturamento;
     if (direcao === "igual") {
-      return `Até ${diaMes(hoje)}, o faturamento é o mesmo dos mesmos dias de ${anterior}.`;
+      return emAndamento
+        ? `Até ${diaMes(hoje)}, o faturamento é o mesmo dos mesmos dias de ${anterior}.`
+        : `O faturamento é o mesmo de ${anterior}.`;
     }
     const puxou = canalQueMaisMudou(canais, direcao);
+    const agora = emAndamento ? `até ${diaMes(hoje)}` : `em ${nome}`;
+    const base = emAndamento
+      ? `nos mesmos dias de ${anterior}`
+      : `em ${anterior}`;
     return `A ${direcao} veio principalmente de ${puxou.canal}: ${dinheiroCurto(
       puxou.valor,
-    )} até ${diaMes(hoje)}, contra ${dinheiroCurto(
+    )} ${agora}, contra ${dinheiroCurto(
       puxou.anterior ?? 0,
-    )} nos mesmos dias de ${anterior}.${recuperacao(resumo, puxou, direcao)}`;
+    )} ${base}.${recuperacao(resumo, puxou, direcao)}`;
+  }
+
+  function maiorCanal(): string {
+    const [maior] = canais;
+    if (!maior || !atual.faturamento) return `Nada entrou em ${nome}.`;
+    return `${maior.canal} foi o canal que mais faturou: ${dinheiroCurto(
+      maior.valor,
+    )}, ${porcentagem(maior.valor / atual.faturamento)} do mês.`;
   }
 
   /** Uma alta que só recupera a queda do mês passado precisa ser lida assim. */
@@ -268,12 +325,13 @@ export function montarPaginaInicial(
   }
 
   function faltas(): PontoDeAtencao {
+    const periodo = emAndamento ? `de 1 a ${diaMes(hoje)}` : `de ${nome}`;
     const perdidas = atual.faltas + atual.cancelamentos;
     const semVolta = pacientesSemNovaConsulta(consultas, hoje);
     const antesPerdidas = antes ? antes.faltas + antes.cancelamentos : 0;
     const detalhes = [
       antes &&
-        `No mesmo período de ${anterior}, ${
+        `${emAndamento ? `No mesmo período de ${anterior}` : `Em ${anterior}`}, ${
           antesPerdidas === 1 ? "foi" : "foram"
         } ${antesPerdidas} de ${antes.marcados} (${porcentagem(
           antesPerdidas / antes.marcados,
@@ -289,63 +347,64 @@ export function montarPaginaInicial(
       titulo: "Faltas e cancelamentos",
       numero: dinheiroCurto(atual.valorPerdido),
       resumo: perdidas
-        ? `em ${perdidas} das ${atual.marcados} consultas de 1 a ${diaMes(hoje)} (${porcentagem(
+        ? `em ${perdidas} das ${atual.marcados} consultas ${periodo} (${porcentagem(
             perdidas / atual.marcados,
           )}): ${plural(atual.faltas, "falta", "faltas")} e ${plural(
             atual.cancelamentos,
             "cancelamento",
             "cancelamentos",
           )}.`
-        : `Nenhuma falta ou cancelamento de 1 a ${diaMes(hoje)}.`,
+        : `Nenhuma falta ou cancelamento nas consultas ${periodo}.`,
       detalhe: detalhes.filter(Boolean).join(" "),
     };
   }
 
+  /** O número é do mês escolhido. O detalhe soma tudo, porque ainda dá para chamar. */
   function avaliacoes(): PontoDeAtencao {
     const { avaliados, semConversao, doMes } = avaliacoesSemConversao(
       consultas,
       mes,
     );
-    const um = semConversao === 1;
+    const um = doMes === 1;
     return {
       titulo: "Avaliações sem conversão",
-      numero: plural(semConversao, "paciente", "pacientes"),
-      resumo: semConversao
-        ? `${um ? "fez" : "fizeram"} avaliação desde ${desde} e não ${
+      numero: plural(doMes, "paciente", "pacientes"),
+      resumo: doMes
+        ? `${um ? "fez" : "fizeram"} avaliação em ${nome} e não ${
             um ? "tem" : "têm"
           } procedimento realizado nem marcado depois.`
-        : `Quem fez avaliação desde ${desde} já tem procedimento realizado ou marcado.`,
+        : `Nenhuma avaliação de ${nome} está sem procedimento realizado ou marcado depois.`,
       detalhe: semConversao
-        ? `${um ? "É" : "São"} ${porcentagem(semConversao / avaliados)} dos ${avaliados} pacientes avaliados.${
-            doMes
-              ? ` ${doMes} deles ${doMes === 1 ? "fez" : "fizeram"} a avaliação em ${nome}.`
-              : ""
-          }`
+        ? `Desde ${desde}, ${semConversao === 1 ? "é" : "são"} ${semConversao} de ${plural(
+            avaliados,
+            "paciente avaliado",
+            "pacientes avaliados",
+          )} (${porcentagem(semConversao / avaliados)}).`
         : "",
     };
   }
 }
 
-/** Do mês mais antigo ao corrente, que leva junto a projeção da agenda. */
+/** O mês corrente leva junto a projeção da agenda. */
 function mesesDoGrafico(
   consultas: Consulta[],
   hoje: string,
+  selecionado: string,
 ): PaginaInicial["meses"] {
-  const corrente = mesDe(hoje);
   const projecao = projetarMes(consultas, hoje);
-  const meses = new Set(
-    consultas.filter((c) => c.data <= hoje).map((c) => mesDe(c.data)),
+  const itens = mesesComDados(consultas, hoje).map(
+    ({ mes, nome }): MesNoGrafico => {
+      const { faturamento } = resumirMes(consultas, mes, hoje).atual;
+      const corrente = mes === mesDe(hoje);
+      return {
+        nome,
+        realizado: faturamento,
+        previsto: corrente && projecao ? projecao.total - faturamento : 0,
+        corrente,
+        selecionado: mes === selecionado,
+      };
+    },
   );
-  const itens = [...meses].sort().map((mes): MesNoGrafico => {
-    const { faturamento } = resumirMes(consultas, mes, hoje).atual;
-    const ehCorrente = mes === corrente;
-    return {
-      nome: maiuscula(nomeDoMes(mes)),
-      realizado: faturamento,
-      previsto: ehCorrente && projecao ? projecao.total - faturamento : 0,
-      corrente: ehCorrente,
-    };
-  });
   const atual = itens.find((m) => m.corrente);
   return {
     itens,

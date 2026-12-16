@@ -39,11 +39,13 @@ export function FaturamentoPorCanal({
             <Legenda cor="bg-chart-current forced-colors:bg-[Highlight]">
               {mesAtual}
             </Legenda>
-            <Legenda cor="bg-chart-previous forced-colors:bg-[GrayText]">
-              {mesAnterior}
-            </Legenda>
+            {mesAnterior && (
+              <Legenda cor="bg-chart-previous forced-colors:bg-[GrayText]">
+                {mesAnterior}
+              </Legenda>
+            )}
           </span>
-          <span className="w-18">Variação</span>
+          {mesAnterior && <span className="w-18">Variação</span>}
         </div>
         <div className="relative min-h-65 flex-1 @max-[26rem]:min-h-100">
           <div className="absolute inset-0">
@@ -57,14 +59,22 @@ export function FaturamentoPorCanal({
       </div>
       <TabelaParaLeitor
         legenda={`Faturamento por canal, em reais. ${periodo}.`}
-        colunas={["Canal", mesAtual, mesAnterior, "Variação"]}
+        colunas={[
+          "Canal",
+          mesAtual,
+          ...(mesAnterior ? [mesAnterior, "Variação"] : []),
+        ]}
         linhas={itens.map(({ nome, atual, anterior, variacao }) => [
           nome,
           dinheiro(atual),
-          dinheiro(anterior),
-          variacao
-            ? `${DIRECAO[variacao.direcao]} ${variacao.quanto}`
-            : "sem comparação",
+          ...(anterior === null
+            ? []
+            : [
+                dinheiro(anterior),
+                variacao
+                  ? `${DIRECAO[variacao.direcao]} ${variacao.quanto}`
+                  : "sem comparação",
+              ]),
         ])}
       />
     </Quadro>

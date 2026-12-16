@@ -34,7 +34,7 @@ const coluna = (x: number, y: number, l: number, a: number, raio: number) => {
 function Realizado({ x, y, width, height, payload }: BarShapeProps) {
   const mes = payload as MesNoGrafico;
   const apagado = useApagado(mes.nome);
-  const cor = mes.corrente
+  const cor = mes.selecionado
     ? "fill-chart-current forced-colors:fill-[Highlight]"
     : "fill-chart-previous forced-colors:fill-[GrayText]";
   return (
@@ -50,8 +50,10 @@ function Realizado({ x, y, width, height, payload }: BarShapeProps) {
           textAnchor="middle"
           dominantBaseline="central"
           className={`text-support font-medium tabular-nums ${
-            apagado ? "fill-ink" : "fill-white"
-          } forced-colors:fill-[HighlightText]`}
+            mes.selecionado && !apagado
+              ? "fill-white forced-colors:fill-[HighlightText]"
+              : "fill-ink forced-colors:fill-[Canvas]"
+          }`}
         >
           {emMil(mes.realizado)}
         </text>
@@ -97,8 +99,8 @@ function NomeDoMes({
   x,
   y,
   payload,
-  corrente,
-}: XAxisTickContentProps & { corrente?: string }) {
+  selecionado,
+}: XAxisTickContentProps & { selecionado?: string }) {
   return (
     <text
       x={x}
@@ -106,7 +108,7 @@ function NomeDoMes({
       textAnchor="middle"
       dominantBaseline="central"
       className={`text-body ${
-        payload.value === corrente ? "fill-ink font-semibold" : "fill-muted"
+        payload.value === selecionado ? "fill-ink font-semibold" : "fill-muted"
       }`}
     >
       {payload.value}
@@ -118,17 +120,17 @@ function detalhar({
   realizado,
   previsto,
   corrente,
+  selecionado,
 }: MesNoGrafico): LinhaDoCartao[] {
+  const cor = selecionado ? "bg-chart-current" : "bg-chart-previous";
   if (!corrente) {
-    return [
-      { nome: "Total", valor: dinheiro(realizado), cor: "bg-chart-previous" },
-    ];
+    return [{ nome: "Total", valor: dinheiro(realizado), cor }];
   }
   return [
     {
       nome: "Já entraram",
       valor: dinheiro(realizado),
-      cor: "bg-chart-current",
+      cor,
     },
     {
       nome: "Previsto",
@@ -139,7 +141,7 @@ function detalhar({
 }
 
 export default function GraficoDeMeses({ itens }: { itens: MesNoGrafico[] }) {
-  const corrente = itens.find((m) => m.corrente)?.nome;
+  const selecionado = itens.find((m) => m.selecionado)?.nome;
   return (
     <BarChart
       responsive
@@ -156,7 +158,7 @@ export default function GraficoDeMeses({ itens }: { itens: MesNoGrafico[] }) {
         tickLine={false}
         axisLine={{ className: "stroke-line-strong" }}
         tick={(props: XAxisTickContentProps) => (
-          <NomeDoMes {...props} corrente={corrente} />
+          <NomeDoMes {...props} selecionado={selecionado} />
         )}
       />
       <YAxis hide domain={[0, "dataMax"]} />

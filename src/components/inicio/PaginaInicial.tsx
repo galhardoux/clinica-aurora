@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { botao, NUMERO } from "@/components/comum/estilos";
 import { Icone } from "@/components/comum/Icone";
 import { Indicador, Indicadores } from "@/components/comum/Indicadores";
@@ -9,20 +9,25 @@ import { useRegistros } from "@/components/comum/useRegistros";
 import { FaturamentoPorCanal } from "@/components/graficos/FaturamentoPorCanal";
 import { FaturamentoPorMes } from "@/components/graficos/FaturamentoPorMes";
 import { base } from "@/lib/dados";
-import { montarPaginaInicial } from "@/lib/paginaInicial";
+import { mesesComDados, montarPaginaInicial } from "@/lib/paginaInicial";
+import { mesDe } from "@/lib/periodos";
 import { CartaoDeAtencao } from "./CartaoDeAtencao";
 import { Saudacao } from "./Saudacao";
+import { SeletorDeMes } from "./SeletorDeMes";
 import { VariacaoDoIndicador } from "./Variacao";
 
 const SECAO = "mt-6 border-t border-line-strong pt-6";
 const TITULO = "mb-1.5 font-heading text-xl leading-[1.4] font-semibold";
 
+const MESES = mesesComDados(base.consultas, base.hoje);
+
 /** Como está o mês, em 1 minuto: diagnóstico, números, o que mudou e o que fazer. */
 export function PaginaInicial() {
   const { consultas } = useRegistros();
+  const [mes, setMes] = useState(mesDe(base.hoje));
   const visao = useMemo(
-    () => montarPaginaInicial(consultas, base.hoje),
-    [consultas],
+    () => montarPaginaInicial(consultas, base.hoje, mes),
+    [consultas, mes],
   );
   const { aReceber, mudanca } = visao;
 
@@ -31,18 +36,24 @@ export function PaginaInicial() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_332px]">
         <div className="flex min-w-0 flex-col">
           <div className="mb-6">
-            <p className="mb-1.5 font-medium text-primary">
-              <Saudacao />
-            </p>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <p className="font-medium text-primary">
+                <Saudacao />
+              </p>
+              <SeletorDeMes
+                meses={MESES}
+                selecionado={mes}
+                aoEscolher={setMes}
+              />
+            </div>
             <h1 className="mb-2 font-heading text-2xl leading-[1.3] font-semibold text-balance sm:text-3xl sm:leading-[1.3]">
               {visao.titulo}
             </h1>
-            {visao.previsao && <p className="mb-1.5">{visao.previsao}</p>}
-            {visao.emAberto && (
+            {visao.contexto && <p className="mb-1.5">{visao.contexto}</p>}
+            {visao.atencao && (
               <p>
                 <strong className="font-semibold">Atenção:</strong>{" "}
-                {visao.emAberto} de atendimentos que já aconteceram e não foram
-                pagos.
+                {visao.atencao}
               </p>
             )}
           </div>
@@ -70,7 +81,7 @@ export function PaginaInicial() {
         <section
           aria-labelledby="a-receber"
           className={`flex flex-col items-start gap-2 rounded-2xl border p-5 ${
-            visao.emAberto
+            aReceber.pendente
               ? "border-warning-line bg-warning-soft"
               : "border-line bg-surface"
           }`}
@@ -87,7 +98,7 @@ export function PaginaInicial() {
           <div className="mt-auto pt-3">
             <Link
               href="/a-receber"
-              className={visao.emAberto ? botao.primario : botao.secundario}
+              className={aReceber.pendente ? botao.primario : botao.secundario}
             >
               Ver lista de cobrança
             </Link>

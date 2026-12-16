@@ -50,6 +50,16 @@ const ESTADOS: Estado[] = [
     agir: () => p.clicar("Ver quem remarcar"),
   },
   { nome: "início com tudo recebido", rota: "/", registros: tudoPago },
+  {
+    nome: "início em novembro",
+    rota: "/",
+    agir: () => p.clicar("Ver novembro"),
+  },
+  {
+    nome: "início em outubro, sem mês anterior",
+    rota: "/",
+    agir: () => irPara("Outubro"),
+  },
   { nome: "lista", rota: "/a-receber" },
   {
     nome: "pagamento combinado",
@@ -78,6 +88,15 @@ const ESTADOS: Estado[] = [
   },
   { nome: "nada a receber", rota: "/a-receber", registros: tudoPago },
 ];
+
+/** Anda pela navegação até o mês, como uma pessoa faria a partir de dezembro. */
+async function irPara(mes: string) {
+  for (const anterior of ["Novembro", "Outubro"]) {
+    if (mes === "Dezembro") return;
+    await p.clicar(`Ver ${anterior.toLowerCase()}`);
+    if (mes === anterior) return;
+  }
+}
 
 async function abrir({ rota, agir, registros }: Estado) {
   await p.abrir(rota, registros);
@@ -252,17 +271,25 @@ function mesmaProporcao(medidas: number[], valores: number[], onde: string) {
   );
 }
 
-async function conferirPaginaInicial(pagos: Pagos) {
-  const atual = doMes("2026-12", pagos);
-  const antes = anteriorDe("2026-12", pagos)!;
+async function conferirPaginaInicial(
+  pagos: Pagos,
+  mes: (typeof MESES)[number] = "2026-12",
+) {
+  const atual = doMes(mes, pagos);
+  const antes = anteriorDe(mes, pagos);
   const [faturamento, atendimentos, medio] = await textos("main div:has(> h2)");
   for (const [texto, valor, anterior, mostrar] of [
-    [faturamento, atual.faturamento, antes.faturamento, reaisCurto],
-    [atendimentos, atual.realizados, antes.realizados, String],
-    [medio, atual.valorMedio, antes.valorMedio, null],
+    [faturamento, atual.faturamento, antes?.faturamento, reaisCurto],
+    [atendimentos, atual.realizados, antes?.realizados, String],
+    [medio, atual.valorMedio, antes?.valorMedio, null],
   ] as const) {
     if (mostrar) assert.ok(texto.includes(` ${mostrar(valor)} `), texto);
-    assert.ok(texto.includes(pontos(valor, anterior)), texto);
+    assert.ok(
+      texto.includes(
+        anterior === undefined ? "Sem valores de" : pontos(valor, anterior),
+      ),
+      texto,
+    );
   }
 
   const aReceber = (await textos("section[aria-labelledby=a-receber]"))[0];
@@ -274,6 +301,10 @@ async function conferirPaginaInicial(pagos: Pagos) {
   const canais = await linhasDaTabela(0);
   for (const [nome, agora, anterior, variacao] of canais) {
     assert.equal(agora, reais(atual.porCanal[nome]));
+    if (!antes) {
+      assert.equal(anterior, undefined);
+      continue;
+    }
     assert.equal(anterior, reais(antes.porCanal[nome]));
     assert.ok(
       variacao.endsWith(pontos(atual.porCanal[nome], antes.porCanal[nome])),
@@ -282,7 +313,9 @@ async function conferirPaginaInicial(pagos: Pagos) {
   }
   mesmaProporcao(
     await barras(0, "width"),
-    [atual, antes].flatMap((m) => canais.map(([nome]) => m.porCanal[nome])),
+    [atual, ...(antes ? [antes] : [])].flatMap((m) =>
+      canais.map(([nome]) => m.porCanal[nome]),
+    ),
     "canal",
   );
 
@@ -292,7 +325,7 @@ async function conferirPaginaInicial(pagos: Pagos) {
     meses.map(([, valor]) => valor),
     doGrafico.map(reais),
   );
-  const previsto = projecaoDeDezembro(pagos) - atual.faturamento;
+  const previsto = projecaoDeDezembro(pagos) - doGrafico[2];
   const alturas = await barras(1, "height");
   mesmaProporcao(
     [...alturas.slice(0, 3), alturas.at(-1)!],
@@ -307,6 +340,10 @@ test("os números e as barras na tela batem com a segunda conta", async () => {
   await p.tamanho(1440);
   await p.abrir("/");
   await conferirPaginaInicial(NINGUEM);
+  await p.clicar("Ver novembro");
+  await conferirPaginaInicial(NINGUEM, "2026-11");
+  await p.clicar("Ver outubro");
+  await conferirPaginaInicial(NINGUEM, "2026-10");
 
   await p.abrir("/a-receber");
   const certo = resumoDaDivida();
@@ -409,6 +446,46 @@ test("o campo de parcelas abre, gira a seta, escolhe e fecha com Esc", async () 
   }
 });
 
+test("navegação entre meses: teclado, limites, dívida igual e mês guardado", async () => {
+  const mes = async () => (await textos("[aria-label='Mês exibido'] p"))[0];
+  const titulo = async () => (await textos("h1"))[0];
+  const divida = async () =>
+    (await textos("section[aria-labelledby=a-receber]"))[0];
+
+  await p.tamanho(1440);
+  await p.abrir("/");
+  const inicial = [await titulo(), await divida()];
+  assert.equal(await mes(), "Dezembro de 2026");
+
+  await ate("Ver novembro");
+  await p.tecla("Enter");
+  await p.assentar();
+  assert.equal(await mes(), "Novembro de 2026");
+  assert.match(await titulo(), /^Novembro fechou/);
+  await p.tecla("Enter");
+  await p.assentar();
+  assert.equal(await mes(), "Outubro de 2026");
+  assert.equal(await divida(), inicial[1]);
+
+  // No primeiro mês, o botão não leva a lugar nenhum e o foco fica nele.
+  assert.equal(await focado(), "Sem mês anterior");
+  await p.tecla("Enter");
+  await p.assentar();
+  assert.equal(await mes(), "Outubro de 2026");
+
+  // Ir até A receber e voltar não perde o mês.
+  await p.clicar("Ver lista de cobrança");
+  await p.rodar(`new Promise((r) => setTimeout(r, 600))`);
+  assert.equal(await p.rodar("location.pathname"), "/a-receber");
+  await p.clicar("Página inicial");
+  await p.rodar(`new Promise((r) => setTimeout(r, 600))`);
+  assert.equal(await mes(), "Outubro de 2026");
+
+  await p.clicar("Ver novembro");
+  await p.clicar("Ver dezembro");
+  assert.deepEqual([await titulo(), await divida()], inicial);
+});
+
 test("os registros continuam lá ao recarregar a página", async () => {
   const [um] = devidos();
   await p.abrir("/a-receber", {
@@ -493,6 +570,21 @@ test("as dicas e os cartões dos gráficos abrem com o mouse e fecham com Esc", 
   await p.assentar();
   assert.equal((await cartao()).trim(), "");
   assert.equal(await p.rodar("document.querySelectorAll('[title]').length"), 0);
+});
+
+test("as páginas saem com os cabeçalhos de segurança", async () => {
+  for (const rota of ["/", "/a-receber"]) {
+    const cabecalhos = await p.rodar<Record<string, string>>(
+      `fetch("${rota}").then((r) => Object.fromEntries(r.headers))`,
+    );
+    const politica = cabecalhos["content-security-policy"];
+    assert.match(politica, /default-src 'self'/);
+    assert.match(politica, /frame-ancestors 'none'/);
+    assert.doesNotMatch(politica, /unsafe-eval/);
+    assert.equal(cabecalhos["x-frame-options"], "DENY");
+    assert.equal(cabecalhos["x-content-type-options"], "nosniff");
+    assert.equal(cabecalhos["x-powered-by"], undefined);
+  }
 });
 
 test("nenhum erro ou aviso no console durante os testes", () => {

@@ -65,7 +65,7 @@ function Barra({
         dominantBaseline="central"
         className={`text-support tabular-nums ${ESTILO[serie].texto}`}
       >
-        {emMil(canal[serie])}
+        {emMil(canal[serie] ?? 0)}
       </text>
     </>
   );
@@ -91,11 +91,13 @@ function RotulosDoCanal({
       >
         {canal.nome}
       </text>
-      <VariacaoDoCanal
-        variacao={canal.variacao}
-        x={largura - VARIACAO}
-        y={meio}
-      />
+      {canal.anterior !== null && (
+        <VariacaoDoCanal
+          variacao={canal.variacao}
+          x={largura - VARIACAO}
+          y={meio}
+        />
+      )}
     </>
   );
 }
@@ -136,7 +138,7 @@ function VariacaoDoCanal({
 }
 
 /** Reserva o espaço dos textos, para o item responder ao mouse na linha inteira. */
-function EixoDosValores() {
+function EixoDosValores({ comVariacao }: { comVariacao: boolean }) {
   const largura = useChartWidth() ?? 0;
   return (
     <XAxis
@@ -145,7 +147,7 @@ function EixoDosValores() {
       domain={[0, "dataMax"]}
       padding={{
         left: largura < ESTREITO ? 0 : NOME,
-        right: VARIACAO + 16 + VALOR,
+        right: VALOR + 16 + (comVariacao ? VARIACAO : 0),
       }}
     />
   );
@@ -161,7 +163,8 @@ export default function GraficoDeCanais({
 }: {
   itens: CanalNoGrafico[];
   mesAtual: string;
-  mesAnterior: string;
+  /** Sem mês anterior, o gráfico mostra só uma barra por canal. */
+  mesAnterior: string | null;
 }) {
   return (
     <BarChart
@@ -174,7 +177,7 @@ export default function GraficoDeCanais({
       aria-label="Gráfico do faturamento por canal. Use as setas para os lados para ver cada canal."
       className="[&_svg]:rounded-md"
     >
-      <EixoDosValores />
+      <EixoDosValores comVariacao={mesAnterior !== null} />
       <YAxis
         type="category"
         dataKey="nome"
@@ -191,11 +194,15 @@ export default function GraficoDeCanais({
         barSize={12}
         shape={(props: BarShapeProps) => <Barra {...props} serie="atual" />}
       />
-      <Bar
-        dataKey="anterior"
-        barSize={12}
-        shape={(props: BarShapeProps) => <Barra {...props} serie="anterior" />}
-      />
+      {mesAnterior && (
+        <Bar
+          dataKey="anterior"
+          barSize={12}
+          shape={(props: BarShapeProps) => (
+            <Barra {...props} serie="anterior" />
+          )}
+        />
+      )}
       <Tooltip
         cursor={false}
         isAnimationActive={false}
@@ -215,12 +222,16 @@ export default function GraficoDeCanais({
                 valor: dinheiro(atual),
                 cor: "bg-chart-current",
               },
-              {
-                nome: mesAnterior,
-                valor: dinheiro(anterior),
-                cor: "bg-chart-previous",
-              },
-              { nome: "Diferença", valor: comSinal(atual - anterior) },
+              ...(mesAnterior && anterior !== null
+                ? [
+                    {
+                      nome: mesAnterior,
+                      valor: dinheiro(anterior),
+                      cor: "bg-chart-previous",
+                    },
+                    { nome: "Diferença", valor: comSinal(atual - anterior) },
+                  ]
+                : []),
             ]}
           />
         )}

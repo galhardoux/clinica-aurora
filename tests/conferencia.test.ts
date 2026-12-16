@@ -31,11 +31,19 @@ import {
 const centavos = (v: number) => Math.round(v * 100);
 
 function conferirPaginaInicial(r: Registros, pagos: Pagos) {
+  for (const mes of MESES) conferirMes(mes, r, pagos);
+}
+
+function conferirMes(mes: string, r: Registros, pagos: Pagos) {
   const v = semNbsp(
-    montarPaginaInicial(aplicarPagamentos(base.consultas, r.pagamentos), HOJE),
+    montarPaginaInicial(
+      aplicarPagamentos(base.consultas, r.pagamentos),
+      HOJE,
+      mes,
+    ),
   );
-  const certo = doMes("2026-12", pagos);
-  const antes = anteriorDe("2026-12", pagos)!;
+  const certo = doMes(mes, pagos);
+  const antes = anteriorDe(mes, pagos);
   const [faturamento, realizados, medio] = v.indicadores;
 
   assert.equal(faturamento.valor, reaisCurto(certo.faturamento));
@@ -46,14 +54,22 @@ function conferirPaginaInicial(r: Registros, pagos: Pagos) {
     [realizados, "realizados"],
     [medio, "valorMedio"],
   ] as const) {
-    assert.deepEqual(indicador.variacao, {
-      direcao: certo[campo] > antes[campo] ? "alta" : "queda",
-      quanto: pontos(certo[campo], antes[campo]),
-    });
+    assert.deepEqual(
+      indicador.variacao,
+      antes && {
+        direcao: certo[campo] > antes[campo] ? "alta" : "queda",
+        quanto: pontos(certo[campo], antes[campo]),
+      },
+    );
   }
 
   const { total, atendimentos, pacientes, antigos } = resumoDaDivida(pagos);
-  assert.equal(v.emAberto, total ? reaisCurto(total) : null);
+  const doPeriodo = devidos(pagos)
+    .filter((c) => mes === "2026-12" || c.data.startsWith(mes))
+    .reduce((t, c) => t + centavos(c.valor), 0);
+  if (doPeriodo)
+    assert.ok(v.atencao?.startsWith(`${reaisCurto(doPeriodo)} de `));
+  else assert.equal(v.atencao, null);
   assert.equal(v.aReceber.valor, reaisCurto(total));
   if (total) {
     assert.ok(v.aReceber.linhas[0].startsWith(`${atendimentos} atendimento`));
@@ -64,7 +80,10 @@ function conferirPaginaInicial(r: Registros, pagos: Pagos) {
   let canais = 0;
   for (const c of v.canais.itens) {
     assert.equal(centavos(c.atual), certo.porCanal[c.nome]);
-    assert.equal(centavos(c.anterior), antes.porCanal[c.nome]);
+    assert.equal(
+      c.anterior === null ? null : centavos(c.anterior),
+      antes && antes.porCanal[c.nome],
+    );
     canais += centavos(c.atual);
   }
   assert.equal(canais, certo.faturamento, "canais somam o mês");
@@ -171,7 +190,7 @@ test("os dados do desafio não têm registro impossível", () => {
 
 test("dinheiro nunca mostra R$ 0 negativo, NaN ou infinito em nenhum texto", () => {
   const textos = JSON.stringify([
-    montarPaginaInicial(base.consultas, HOJE),
+    ...MESES.map((mes) => montarPaginaInicial(base.consultas, HOJE, mes)),
     montarAReceber(base.consultas, HOJE, SEM_REGISTROS),
     montarPaginaInicial([consulta({ data: "2026-12-02", valor: 0 })], HOJE),
   ]);
